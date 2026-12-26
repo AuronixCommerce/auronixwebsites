@@ -11,9 +11,9 @@ export const services = [
 ].map(([slug,title,description,features])=>({slug,title,description,features:features.split("|")}));
 export const industries = [
   ["restaurants","Restaurants","Maison Vale","An evening worth remembering.","Seasonal dining and reservations","Roasted seasonal vegetables|Braised short rib|Dark chocolate crémeux","Request a table"],
-  ["cafes","Cafés","Folio Coffee","Coffee for the slow mornings.","The neighborhood specialty coffee counter","House espresso|Oat flat white|Single-origin filter","Ask about the café"],
-  ["salons","Salons","Serein Studio","A softer kind of luxury.","A calm hair and treatment studio","Signature cut|Colour consultation|Scalp treatment","Request an appointment"],
-  ["retail","Retail shops","Forma Goods","Objects made for everyday life.","Independent homeware and everyday essentials","Stoneware vessel|Linen bag|Oak serving board","Browse the collection"],
+  ["cafes","Cafés","Folio Coffee","Slow mornings.","The neighborhood specialty coffee counter","House espresso|Oat flat white|Single-origin filter","Ask about the café"],
+  ["salons","Salons","Serein Studio","Soft by nature.","A calm hair and treatment studio","Signature cut|Colour consultation|Scalp treatment","Request an appointment"],
+  ["retail","Retail shops","Forma Goods","Objects for living.","Independent homeware and everyday essentials","Stoneware vessel|Linen bag|Oak serving board","Browse the collection"],
   ["professional-services","Professional services","Northfield Advisory","Clarity for what comes next.","Independent consulting for growing businesses","Business strategy|Operations review|Growth planning","Request a consultation"],
 ].map(([slug,title,brand,line,description,products,action],index)=>({slug,title,brand,line,description,products:products.split("|"),action,index}));
 export type Industry = typeof industries[number];

@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 import {industries,services,projects} from "../src/lib/content";
-const pages=["/","/services","/work","/industries","/demos","/free-demo","/planner","/brief","/pricing","/about","/contact","/aio","/search","/track","/privacy","/terms",...services.map(x=>"/services/"+x.slug),...projects.map(x=>"/work/"+x.slug),...industries.flatMap(x=>["/industries/"+x.slug,"/demos/"+x.slug])];
+const pages=["/","/brand","/services","/work","/industries","/demos","/free-demo","/planner","/brief","/pricing","/about","/contact","/aio","/search","/track","/privacy","/terms",...services.map(x=>"/services/"+x.slug),...projects.map(x=>"/work/"+x.slug),...industries.flatMap(x=>["/industries/"+x.slug,"/demos/"+x.slug])];
 test("all public routes render",async({request})=>{const results=await Promise.all(pages.map(async path=>[path,(await request.get(path)).status()]));expect(results.filter(([,status])=>status!==200)).toEqual([]);});
 test("homepage fits all requested widths",async({page})=>{for(const width of [320,375,390,430,768,1024,1440,1920]){await page.setViewportSize({width,height:880});await page.goto("/");await expect(page.getByRole("heading",{name:/Your business deserves/})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),String(width)).toBeLessThanOrEqual(1);if(width===390||width===1440)await page.screenshot({path:"test-results/home-"+width+".png",animations:"disabled"});}});
 test("mobile navigation, theme, and demo cart",async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto("/");await page.getByRole("button",{name:"Open navigation"}).click();await expect(page.getByRole("navigation",{name:"Mobile navigation"})).toBeVisible();const theme=page.getByRole("button",{name:/Switch to .* mode/});const before=await theme.getAttribute("aria-label");await theme.click();expect(await theme.getAttribute("aria-label")).not.toEqual(before);await page.goto("/demos/retail");await page.getByRole("button",{name:"Mobile",exact:true}).click();await page.getByRole("button",{name:"Add Stoneware vessel"}).click();await expect(page.getByRole("heading",{name:"Demo shopping bag (1)"})).toBeVisible();});
@@ -67,4 +67,37 @@ test("email-only intake has explicit review and download",async({page})=>{
  const file=page.waitForEvent("download");
  await page.getByRole("button",{name:"Download brief"}).click();
  expect((await file).suggestedFilename()).toBe("Auronix-Website-Brief.txt");
+});
+
+test("brand assets stay downloadable on a phone",async({page,request})=>{
+ await page.setViewportSize({width:320,height:790});
+ await page.goto("/brand");
+ await expect(page.getByRole("heading",{name:"Logo & brand assets."})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+ const links=await page.locator("a[download]").evaluateAll(els=>els.map(el=>el.getAttribute("href")||""));
+ expect(links).toHaveLength(9);
+ for(const url of links){
+  const res=await request.get(url);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toMatch(/^image\//);
+ }
+ const file=page.waitForEvent("download");
+ await page.getByRole("link",{name:"Download Primary logo SVG"}).click();
+ expect((await file).suggestedFilename()).toBe("Auronix-Websites-logo.svg");
+});
+test("a personal concept carries into the editable request",async({page})=>{
+ await page.goto("/");
+ await page.getByLabel("Business name").fill("Acorn Studio");
+ await page.getByRole("button",{name:"Salons",exact:true}).click();
+ await page.getByRole("button",{name:/Classic/}).click();
+ await expect(page.locator(".sample-frame .demo-bar b")).toHaveText("Acorn Studio");
+ await page.getByRole("link",{name:"Use this direction"}).click();
+ await expect(page.getByLabel("Business name")).toHaveValue("Acorn Studio");
+ await expect(page.getByLabel("Industry")).toHaveValue("Salons");
+ await page.getByLabel("Contact name").fill("Test Owner");
+ await page.getByLabel("Email *").fill("test@example.com");
+ await page.getByRole("button",{name:"Continue"}).click();
+ await page.getByLabel("Describe your business").fill("An independent hair salon.");
+ await page.getByRole("button",{name:"Continue"}).click();
+ await expect(page.getByLabel("Design preferences")).toHaveValue(/Serein Studio · Classic/);
 });
