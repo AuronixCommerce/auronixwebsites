@@ -1,0 +1,6 @@
+"use client";
+import {useState} from "react";
+export function PreviewFeedback({token}:{token:string}){
+ const [status,setStatus]=useState(""),[busy,setBusy]=useState(false);
+ return <form className="form-shell" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;setBusy(true);setStatus("");try{const values=Object.fromEntries(new FormData(form));const r=await fetch("/api/preview/feedback",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...values,token})});const data=await r.json();if(!r.ok)throw new Error(data.error);setStatus("Your response was saved.");form.reset();}catch(e){setStatus(e instanceof Error?e.message:"Could not save feedback.");}finally{setBusy(false);}}}><h2>Review this concept</h2><div className="form-grid"><label>Action<select name="action"><option value="feedback">Send feedback</option><option value="changes">Request changes</option><option value="approve">Approve concept</option><option value="quote">Request quotation</option></select></label><label className="full">Your feedback<textarea name="message" required minLength={3} maxLength={1800}/></label></div><button className="button primary" disabled={busy}>{busy?"Saving…":"Confirm and submit"}</button>{status&&<p role="status" className="notice">{status}</p>}</form>;
+}

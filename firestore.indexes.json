@@ -1,0 +1,1 @@
+{"indexes":[{"collectionGroup":"invoices","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"currency","order":"ASCENDING"}]}],"fieldOverrides":[{"collectionGroup":"rateLimits","fieldPath":"expiresAt","ttl":true,"indexes":[]}]}
