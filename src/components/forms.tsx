@@ -3,7 +3,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useState} from "react";
 import {ArrowLeft,ArrowRight,ArrowUpRight,Check,Download} from "lucide-react";
-import {industries} from "@/lib/content";
+import {industries,site} from "@/lib/content";
 import {Proof} from "./proof";
 const fields={
  business:"Business name",industry:"Industry",name:"Contact name",email:"Email",phone:"Phone (optional)",website:"Existing website (optional)",
@@ -29,13 +29,16 @@ function fieldInput(key:Field,values:Values,update:(key:Field,value:string)=>voi
  const req=required.has(key);
  return <label key={key}>{fields[key]}{req?" *":""}{key==="industry"?<select required={req} value={value} onChange={e=>update(key,e.target.value)}><option value="">Select an industry</option>{[...industries.map(i=>i.title),"Other"].map(i=><option key={i}>{i}</option>)}</select>:["description","audience","objectives","requirements","branding","content","features","pages","design"].includes(key)?<textarea required={req} minLength={key==="description"&&req?15:undefined} maxLength={key==="description"?2400:key==="requirements"?1200:800} value={value} onChange={e=>update(key,e.target.value)}/>:<input required={req} type={key==="email"?"email":key==="website"?"url":key==="phone"?"tel":"text"} autoComplete={key==="email"?"email":key==="name"?"name":key==="phone"?"tel":undefined} maxLength={key==="website"?300:key==="email"?254:120} value={value} onChange={e=>update(key,e.target.value)} placeholder={key==="website"?"https://example.com":undefined}/>}</label>;
 }
+function summary(values:Values){
+ return "AURONIX WEBSITES\nWebsite project brief\n\n"+Object.entries(fields).map(([k,title])=>title+"\n"+(values[k as Field]||"To be confirmed")).join("\n\n");
+}
 function download(values:Values){
- const data="AURONIX WEBSITES\nWebsite project brief\n\n"+Object.entries(fields).map(([k,title])=>title+"\n"+(values[k as Field]||"To be confirmed")).join("\n\n");
+ const data=summary(values);
  const url=URL.createObjectURL(new Blob([data],{type:"text/plain;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="Auronix-Website-Brief.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 function readDraft(key:string){try{return cleanValues(JSON.parse(localStorage.getItem(key)||"{}"));}catch{return {};}}
-export function ProjectForm({mode}:{mode:"intake"|"planner"|"brief"}){
+export function ProjectForm({mode,emailOnly=false}:{emailOnly?:boolean;mode:"intake"|"planner"|"brief"}){
  const router=useRouter(),isIntake=mode==="intake",single=mode==="brief";
  const [values,setValues]=useState<Values>({}),[step,setStep]=useState(0),[loaded,setLoaded]=useState(false);
  const [consent,setConsent]=useState(false),[proof,setProof]=useState(""),[attempt,setAttempt]=useState(0),[trap,setTrap]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
@@ -64,6 +67,14 @@ export function ProjectForm({mode}:{mode:"intake"|"planner"|"brief"}){
   if(!consent||busy||!requestId)return;
   const missing=intake.findIndex(group=>group.some(f=>requiredIntake.has(f)&&!values[f]?.trim()));
   if(missing>=0){go(missing);return;}
+  if(emailOnly){
+    const body=encodeURIComponent(summary(values));
+    const long=body.length>1650;
+    if(long)download(values);
+    setNotice(long?"Attach the downloaded brief and send the message in your email app. Nothing has been submitted online.":"Send the draft in your email app. If it didn’t open, download your brief and email it to "+site.email+".");
+    window.location.href="mailto:"+site.email+"?subject=Free%20homepage%20concept&body="+(long?"Please%20see%20my%20attached%20website%20brief.":body);
+    return;
+  }
   setBusy(true);
   try{
    const r=await fetch("/api/leads",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...values,confirmed:true,requestId,source,trap,proof})});
@@ -76,16 +87,18 @@ export function ProjectForm({mode}:{mode:"intake"|"planner"|"brief"}){
  return <form className="form-shell" onSubmit={submit}>
  <div className="row spread"><span className="eyebrow">STEP {step+1} OF {groups.length}</span><button type="button" className="text-link" disabled={!loaded} onClick={()=>{localStorage.setItem(key,JSON.stringify(values));setNotice("Draft saved on this device.");}}>Save draft</button></div>
  <div className="progress" aria-hidden="true">{groups.map((_,i)=><span key={i} className={i<=step?"filled":""}/>)}</div>
- <h2 id="form-heading">{titles[step]}</h2>
+ {emailOnly&&step===0&&<p className="mail-option">Prefer to email us directly? <a className="text-link" href={"mailto:"+site.email+"?subject=Free%20homepage%20concept"}>{site.email}</a></p>}
+ <h2 id="form-heading" key={step}>{titles[step]}</h2>
  {!final?<div className="form-grid">{groups[step].map(f=>fieldInput(f,values,update,isIntake?requiredIntake:single?new Set<Field>():requiredPlanner))}</div>:<>
+ {emailOnly&&<p>Send the request from your email app to <b>{site.email}</b>. Online tracking is unavailable for email requests. <button type="button" className="text-link" onClick={()=>download(values)}>Download brief <Download size={15}/></button></p>}
  <dl className="review">{Object.entries(values).filter(([,v])=>v?.trim()).map(([k,v])=><div key={k}><dt>{fields[k as Field]}</dt><dd>{v}</dd></div>)}</dl>
- {isIntake&&<><label className="check-label"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/>I confirm Auronix Websites may use these details to respond to this request.</label><Proof onToken={setProof} attempt={attempt}/></>}
+ {isIntake&&<><label className="check-label"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/>I confirm Auronix Websites may use these details to respond to this request.</label>{!emailOnly&&<Proof onToken={setProof} attempt={attempt}/>}</>}
  </>}
  <label className="trap" aria-hidden="true">Leave this field empty<input tabIndex={-1} autoComplete="off" value={trap} onChange={e=>setTrap(e.target.value)}/></label>
  {notice&&<p className="notice" role="status">{notice}</p>}
  <div className="form-actions">{step>0?<button className="button outline" type="button" onClick={()=>go(step-1)}><ArrowLeft size={16}/> Back</button>:<span/>}
  <div className="row">{final&&!isIntake&&<button className="button outline" type="button" onClick={()=>{sessionStorage.setItem("aw-transfer",JSON.stringify(values));router.push("/free-demo");}}>Convert to demo request</button>}
- <button className="button primary" disabled={busy||!loaded||(final&&isIntake&&(!consent||!!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY&&!proof))}>{busy?"Saving…":!final?"Continue":isIntake?"Submit demo request":"Download brief"}{final&&!isIntake?<Download size={17}/>:<ArrowRight size={17}/>}</button></div></div>
+ <button className="button primary" disabled={busy||!loaded||(final&&isIntake&&(!consent||!emailOnly&&!!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY&&!proof))}>{busy?"Saving…":!final?"Continue":isIntake?emailOnly?"Open email draft":"Submit demo request":"Download brief"}{final&&!isIntake?<Download size={17}/>:<ArrowRight size={17}/>}</button></div></div>
  {!isIntake&&final&&<Link className="text-link" href={"/aio?prompt="+encodeURIComponent("Help me refine a website brief for "+(values.industry||"my business")+". My goals are: "+(values.objectives||"not decided yet"))}>Continue planning with AIO <ArrowUpRight size={17}/></Link>}
  </form>;
 }

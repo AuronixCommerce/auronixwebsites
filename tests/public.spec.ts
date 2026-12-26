@@ -8,3 +8,63 @@ test("planner generates a real attachment",async({page})=>{await page.goto("/pla
 test("admin and preview reject unauthenticated access",async({page,request})=>{await page.goto("/admin/leads");await expect(page).toHaveURL(/\/admin\/login$/);expect((await request.get("/api/admin/export")).status()).toBe(403);expect((await request.get("/preview/invalid-token")).status()).toBe(404);});
 test("AIO shows honest configuration state",async({page})=>{await page.goto("/aio");await page.getByRole("textbox",{name:"Message AIO"}).fill("What is included in the free concept?");await page.getByRole("button",{name:"Send message"}).click();await expect(page.getByRole("alert").filter({hasText:"requires an Auronix developer key"})).toBeVisible();});
 
+
+test("homepage styles and responsive concept explorer",async({page})=>{
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await page.goto("/");
+ await page.getByRole("button",{name:"Desert sunset"}).click();
+ await expect(page.getByRole("button",{name:"Desert sunset"})).toHaveAttribute("aria-pressed","true");
+ await page.getByRole("button",{name:"Change typography"}).click();
+ await expect(page.locator(".studio")).toHaveClass(/type-1/);
+ await page.getByRole("button",{name:"Reset design"}).click();
+ await expect(page.locator(".studio")).toHaveClass(/scene-0 type-0/);
+ await page.getByRole("button",{name:"Next concept"}).click();
+ await expect(page.getByRole("link",{name:"Try Folio Coffee"})).toBeVisible();
+ await page.getByRole("button",{name:"Phone preview"}).click();
+ await expect(page.locator(".sample-frame .phone-frame")).toBeVisible();
+ await page.getByRole("button",{name:"Retail shops"}).click();
+ await page.getByRole("link",{name:"Try Forma Goods"}).click();
+ await expect(page).toHaveURL(/demos\/retail$/);
+});
+test("all five industry concepts and mobile demo layouts",async({page})=>{
+ await page.setViewportSize({width:320,height:760});
+ for(const item of industries){
+  await page.goto("/demos/"+item.slug);
+  await page.getByRole("button",{name:"Mobile",exact:true}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),item.slug).toBeLessThanOrEqual(1);
+  if(item.index!==3){
+   await page.getByRole("button",{name:item.action}).click();
+   await expect(page.getByRole("button",{name:"Preview inquiry"})).toBeVisible();
+  }
+ }
+});
+test("keyboard comparison and mobile navigation into a demo request",async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.goto("/");
+ const divider=page.getByRole("slider",{name:"Compare before and after"});
+ await divider.press("ArrowRight");
+ await expect(divider).toHaveValue("44");
+ await page.getByRole("button",{name:"Open navigation"}).click();
+ await page.getByRole("navigation",{name:"Mobile navigation"}).getByText("Request free demo").click();
+ await expect(page.getByLabel("Business name")).toBeVisible();
+});
+
+test("email-only intake has explicit review and download",async({page})=>{
+ await page.goto("/free-demo");
+ await expect(page.getByRole("link",{name:"business@auronixcommerce.com"}).first()).toHaveAttribute("href",/^mailto:/);
+ await page.getByLabel("Business name").fill("Example Workshop");
+ await page.getByLabel("Industry").selectOption("Retail shops");
+ await page.getByLabel("Contact name").fill("Example Owner");
+ await page.getByLabel("Email *").fill("owner@example.com");
+ await page.getByRole("button",{name:"Continue"}).click();
+ await page.getByLabel("Describe your business").fill("Local furniture store in a city.");
+ await page.getByRole("button",{name:"Continue"}).click();
+ await page.getByRole("button",{name:"Continue"}).click();
+ const draft=page.getByRole("button",{name:"Open email draft"});
+ await expect(draft).toBeDisabled();
+ await page.getByRole("checkbox").check();
+ await expect(draft).toBeEnabled();
+ const file=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download brief"}).click();
+ expect((await file).suggestedFilename()).toBe("Auronix-Website-Brief.txt");
+});
