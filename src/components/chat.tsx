@@ -1,5 +1,7 @@
 "use client";
-import {ArrowUp,ArrowUpRight,Copy,Menu,Plus,RotateCcw,Sparkles,Square,Trash2,X} from "lucide-react";
+import {moveLight} from "./lens";
+import {ArrowUp,ArrowUpRight,ArrowRight,ArrowDown,Check,Copy,History,Maximize2,PanelLeft,PenLine,Plus,RotateCcw,Square,Trash2,X,Mail,FileText,PanelsTopLeft,Layers3,ReceiptText,SquarePen,MessageCircle,Search} from "lucide-react";
+import {AnimatePresence,motion,useReducedMotion} from "framer-motion";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {createContext,useContext,useEffect,useRef,useState} from "react";
@@ -12,13 +14,16 @@ type Thread={id:string;title:string;messages:Turn[]};
 const fresh=():Thread=>({id:crypto.randomUUID(),title:"New conversation",messages:[]});
 function useChatState(){
  const [threads,setThreads]=useState<Thread[]>([]),[id,setId]=useState(""),[ready,setReady]=useState(false);
+ const [drafts,setDrafts]=useState<Record<string,string>>({});
+ const setDraft=(value:string)=>setDrafts(prev=>({...prev,[id]:value}));
  const [working,setWorking]=useState(""),[error,setError]=useState("");
+ const [failedId,setFailedId]=useState("");
  const request=useRef<AbortController|null>(null);
  useEffect(()=>{
   try{const stored=JSON.parse(localStorage.getItem("aw-conversations")||"[]") as Thread[];if(Array.isArray(stored)&&stored.length){setThreads(stored);setId(stored[0].id);}else{const t=fresh();setThreads([t]);setId(t.id);}}catch{const t=fresh();setThreads([t]);setId(t.id);}
   setReady(true);
  },[]);
- useEffect(()=>{if(ready)try{localStorage.setItem("aw-conversations",JSON.stringify(threads.slice(0,40)));}catch{}},[threads,ready]);
+ useEffect(()=>{if(ready&&!working)try{localStorage.setItem("aw-conversations",JSON.stringify(threads.slice(0,40)));}catch{}},[threads,ready,working]);
  function select(next:string){setError("");setId(next);}
  function newChat(){const t=fresh();setThreads(previous=>[t,...previous].slice(0,40));select(t.id);}
  function remove(key:string){
@@ -37,9 +42,11 @@ function useChatState(){
    replace(base);
    let partial="";
    const sources:{title:string;url:string}[]=[];
-   const render=()=>replace([...base,{role:"assistant",content:partial,sources:[...sources]}]);
+   let frame=0;
+   const publish=()=>{frame=0;if(partial)replace([...base,{role:"assistant",content:partial,sources:[...sources]}]);};
+   const render=()=>{if(!frame)frame=requestAnimationFrame(publish);};
    try{
-    const res=await fetch("/api/aio",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({conversationId:id,messages:base.slice(-17).map(({role,content})=>({role,content})),proof}),signal:ctrl.signal});
+    const res=await fetch("/api/aio",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({conversationId:id,messages:base.slice(-10).map(({role,content})=>({role,content:content.slice(0,3800)})),proof}),signal:ctrl.signal});
     if(!res.ok){const data=await res.json();throw new Error(data.error||"AIO could not answer.");}
     if(res.headers.get("content-type")?.includes("text/event-stream")&&res.body){
       const reader=res.body.getReader(),dec=new TextDecoder();let pending="",completed=false;
@@ -67,57 +74,178 @@ function useChatState(){
       if(!result.content)throw new Error("AIO returned an empty response.");
       partial=result.content;render();
     }
-   }catch(e){if(!ctrl.signal.aborted)setError(e instanceof Error?e.message:"AIO could not answer.");}
-   finally{request.current=null;setWorking("");}
+   }catch(e){
+     setFailedId(id);
+     setError(ctrl.signal.aborted?"Reply stopped.":e instanceof Error?e.message:"AIO could not answer.");
+   }finally{
+     cancelAnimationFrame(frame);
+     if(partial)publish();
+     request.current=null;setWorking("");
+   }
  }
- return {threads,id,select,newChat,remove,rename,ask,error,working,stop:()=>request.current?.abort()};
+ return {threads,id,select,newChat,remove,rename,ask,error:failedId===id?error:"",working,draft:drafts[id]||"",setDraft,ready,stop:()=>request.current?.abort()};
 }
 const Context=createContext<ReturnType<typeof useChatState>|null>(null);
 export function ChatProvider({children}:{children:React.ReactNode}){return <Context.Provider value={useChatState()}>{children}</Context.Provider>;}
-const prompts=["Help me plan a website for my business","What is included in the free homepage concept?","What pages should my business website have?","Help me prepare a project brief"];
-const contextual:Record<string,string[]>={"/pricing":["How does a custom quotation work?","What about hosting and revisions?"],"/services":["Which service fits a website redesign?","How can I plan an e-commerce website?"],"/free-demo":["What should I prepare for my free concept?","How do I write my website requirements?"]};
+const starters=[
+ ["Plan my website","Help me plan a website. Ask one question at a time about my business, audience and goals."],
+ ["What’s in the free demo?","What is included in the free homepage concept?"],
+ ["How does pricing work?","How does pricing work for a custom website and what affects the quote?"]
+];
+const contextual:Record<string,string[][]>={
+ "/pricing":[["Scope my project","What do I need to share for a website quotation?"],["Hosting and domains","How do hosting and domain costs work?"],["Plan revisions","How are revisions agreed?"]],
+ "/services":[["Choose a service","Which service fits my website redesign?"],["Set up a store","What should I plan for my first online shop?"],starters[2]],
+ "/free-demo":[["Prepare a brief","Help me put together a website brief."],starters[1],["Describe my business","What should I put in my business description?"]]
+};
+function Iris(){
+ return <svg className="iris" aria-hidden="true" viewBox="0 0 48 48" fill="none">
+  {Array.from({length:12},(_,i)=><path key={i} d="M24 3C34 3 41 10 41 18C41 24 36 30 29 31" transform={"rotate("+i*30+" 24 24)"} stroke="currentColor" strokeLinecap="round" strokeWidth="2.1"/>)}
+ </svg>;
+}
 export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
  const chat=useContext(Context)!;
  const path=usePathname();
  const router=useRouter();
- const [draft,setDraft]=useState(""),[search,setSearch]=useState(""),[history,setHistory]=useState(false),[proof,setProof]=useState(""),[attempt,setAttempt]=useState(0),[copy,setCopy]=useState<number|null>(null);
+ const {draft,setDraft}=chat;
+ const [atEnd,setAtEnd]=useState(true);
+ const [editing,setEditing]=useState(""),[newTitle,setNewTitle]=useState(""),[deleting,setDeleting]=useState("");
+ const [search,setSearch]=useState(""),[history,setHistory]=useState(false),[proof,setProof]=useState(""),[attempt,setAttempt]=useState(0),[copy,setCopy]=useState<number|null>(null);
  const composer=useRef<HTMLTextAreaElement>(null),scroll=useRef<HTMLDivElement>(null),follow=useRef(true);
  const thread=chat.threads.find(t=>t.id===chat.id);
  const lastUser=thread?.messages.filter(m=>m.role==="user").at(-1)?.content;
- const inProgress=chat.working===chat.id;
+ const inProgress=!!chat.working&&chat.working===chat.id;
+ const hasMessages=!!thread?.messages.length;
+ const streaming=inProgress&&thread?.messages.at(-1)?.role==="assistant";
+ const root=useRef<HTMLDivElement>(null);
+ const initialPrompt=useRef(false);
+ const choices=contextual[path]||starters;
  const requiresProof=!!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
  const ready=!!thread&&!chat.working&&(!requiresProof||!!proof);
- useEffect(()=>{if(!compact){const p=new URLSearchParams(location.search).get("prompt");if(p)setDraft(p.slice(0,3800));}},[compact]);
+ useEffect(()=>{
+  if(chat.ready&&!compact&&!initialPrompt.current){
+    initialPrompt.current=true;
+    const p=new URLSearchParams(location.search).get("prompt");
+    if(p)setDraft(p.slice(0,3800));
+  }
+ },[chat.ready,compact,setDraft]);
+ useEffect(()=>{
+  if(!compact)return;
+  const held=document.activeElement as HTMLElement|null;
+  const mobile=matchMedia("(max-width:600px)").matches;
+  const original=document.body.style.overflow;
+  if(mobile)document.body.style.overflow="hidden";
+  if(!mobile)composer.current?.focus({preventScroll:true});else root.current?.focus({preventScroll:true});
+  return ()=>{document.body.style.overflow=original;held?.focus({preventScroll:true});};
+ },[compact]);
+ useEffect(()=>{
+  const el=composer.current;if(!el)return;
+  el.style.height="auto";el.style.height=Math.min(el.scrollHeight,125)+"px";
+ },[draft]);
  useEffect(()=>{if(scroll.current&&follow.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[thread?.messages,inProgress]);
  useEffect(()=>{follow.current=true;if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[chat.id]);
- async function send(value:string,retry=false){if(!ready||!value.trim())return;setDraft("");follow.current=true;await chat.ask(value,proof,retry);setAttempt(v=>v+1);}
+ async function send(value:string,retry=false){if(!ready||!value.trim())return;if(!retry)setDraft("");setCopy(null);follow.current=true;setAtEnd(true);await chat.ask(value,proof,retry);setAttempt(v=>v+1);}
  function saveBrief(text:string){
    const fenced=text.match(/```(?:json)?\s*({[\s\S]*?})\s*```/i)?.[1];
    try{
       const candidate=JSON.parse(fenced||text);
       const entries=Object.entries(candidate).filter(([key,val])=>["business","industry","website","audience","objectives","pages","features","design","branding","content","budget","timeline","requirements","description"].includes(key)&&typeof val==="string");
-      if(!entries.length)return;
+      if(!entries.length)throw new Error("Unstructured brief");
       sessionStorage.setItem("aw-aio-brief",JSON.stringify(Object.fromEntries(entries)));
       close?.();router.push("/brief");
    }catch{setDraft("Create a structured project brief from our conversation. Return only a JSON object.");composer.current?.focus();}
  }
- return <div className={compact?"chat-panel":"wrap chat-shell"} role={compact?"dialog":undefined} aria-label={compact?"AIO assistant":undefined} onKeyDown={e=>{if(e.key==="Escape"&&compact)close?.();if((e.ctrlKey||e.metaKey)&&e.key==="/"){e.preventDefault();composer.current?.focus();}}}>
- {!compact&&<aside className={"chat-sidebar "+(history?"open":"")} aria-label="Conversation history">
- <button className="button primary" onClick={chat.newChat}><Plus size={17}/> New chat</button>
- <label>Search chats<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
- <div className="thread-list">{chat.threads.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())).map(t=><div key={t.id} className={t.id===chat.id?"selected":""}><button onClick={()=>{chat.select(t.id);setHistory(false);}}>{t.title}</button><button aria-label={"Rename "+t.title} onClick={()=>{const value=window.prompt("Conversation name",t.title);if(value!==null)chat.rename(t.id,value);}}>✎</button><button aria-label={"Delete "+t.title} onClick={()=>{if(window.confirm("Delete this conversation from this browser?"))chat.remove(t.id);}}><Trash2 size={15}/></button></div>)}</div>
- <small>History stays in this browser.</small></aside>}
- <div className="chat-main"><header className="chat-head"><div className="row"><Sparkles size={18}/><div><b>Auronix Intelligence</b><small>Website planning</small></div></div><div className="row">{compact?<><Link href="/aio" onClick={close}>Full page <ArrowUpRight size={14}/></Link><button aria-label="Close assistant" onClick={close}><X size={22}/></button></>:<button className="chat-history-toggle" onClick={()=>setHistory(!history)} aria-expanded={history} aria-label="Conversation history"><Menu size={22}/></button>}</div></header>
- <div ref={scroll} className="chat-scroll" onScroll={e=>{const n=e.currentTarget;follow.current=n.scrollHeight-n.scrollTop-n.clientHeight<90;}}>
- {!thread?.messages.length&&<section className="chat-welcome"><h2>Plan a website with AIO.</h2><p>Explore your site structure, features and next steps.</p><div className="chat-suggestions">{(compact&&contextual[path]?contextual[path]:prompts).map(p=><button key={p} onClick={()=>{setDraft(p);composer.current?.focus();}}>{p}<ArrowUpRight size={15}/></button>)}</div></section>}
- {thread?.messages.map((m,i)=><article key={i} className={"message "+m.role}>{m.role==="user"?<p>{m.content}</p>:<><span className="eyebrow">AIO</span><div className="markdown"><Markdown remarkPlugins={[gfm]} skipHtml components={{img:()=>null,a:({href,children})=><a href={href} rel="noopener noreferrer" target="_blank">{children}</a>}}>{m.content}</Markdown></div>
- {!!m.sources?.length&&<ul className="sources">{m.sources.map(s=><li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a></li>)}</ul>}
- <div className="row message-actions"><button onClick={async()=>{try{await navigator.clipboard.writeText(m.content);setCopy(i);}catch{setCopy(null);}}}><Copy size={14}/> {copy===i?"Copied":"Copy"}</button>{i===thread.messages.length-1&&lastUser&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}><RotateCcw size={14}/> Regenerate</button>}<button onClick={()=>saveBrief(m.content)}>Use in brief ↗</button></div></>}</article>)}
- {inProgress&&<p className="thinking" role="status"><i/><i/><i/> AIO is working</p>}
- {chat.error&&<div className="error" role="alert">{chat.error} {lastUser&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}>Retry</button>} <Link href="/contact">Contact our team</Link></div>}
- </div>
- <div className="chat-composer"><Proof onToken={setProof} attempt={attempt}/><form onSubmit={e=>{e.preventDefault();void send(draft);}}><textarea ref={composer} aria-label="Message AIO" rows={2} maxLength={3800} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ask about your website…" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(draft);}}}/>{inProgress?<button type="button" className="button primary" aria-label="Stop generation" onClick={chat.stop}><Square size={16}/></button>:<button className="button primary" aria-label="Send message" disabled={!draft.trim()||!ready}><ArrowUp size={20}/></button>}</form><small>AIO may make mistakes. Keep sensitive information out of chat.</small></div>
- </div></div>;
+ function backToChat(){setHistory(false);setEditing("");setDeleting("");composer.current?.focus();}
+ function newThread(){chat.newChat();backToChat();}
+ function keyDown(e:React.KeyboardEvent<HTMLDivElement>){
+  if(e.key==="Escape"){if(history)backToChat();else if(compact)close?.();}
+  if((e.ctrlKey||e.metaKey)&&e.key==="/"){e.preventDefault();composer.current?.focus();}
+  if(e.key==="Tab"&&compact&&root.current){
+   const targets=Array.from(root.current.querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input,textarea")).filter(el=>el.getClientRects().length);
+   const first=targets[0],last=targets.at(-1);
+   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+  }
+ }
+ return <div ref={root} tabIndex={-1} className={(compact?"chat-panel":"wrap chat-shell")+" aio-ui"+(hasMessages?" has-turns":" is-empty")+(inProgress?" generating":"")} role={compact?"dialog":undefined} aria-modal={compact||undefined} aria-label={compact?"AIO assistant":undefined} onKeyDown={keyDown}>
+  <aside className={"chat-sidebar "+(history?"open":"")} aria-label="Conversation history">
+   <div className="row spread"><strong>Conversations</strong><button className="history-close" onClick={backToChat} aria-label="Close history"><X size={19}/></button></div>
+   <button className="button primary" disabled={!chat.ready} onClick={newThread}><Plus size={17}/> New chat</button>
+   <label className="find-chat"><Search size={16}/><input aria-label="Search chats" type="search" placeholder="Search chats" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+   <div className="thread-list">{chat.threads.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())).map(t=>
+    <div key={t.id} className={t.id===chat.id?"selected":""}>
+     {editing===t.id?<form onSubmit={e=>{e.preventDefault();chat.rename(t.id,newTitle);setEditing("");}}><input autoFocus aria-label="Conversation name" value={newTitle} maxLength={80} onChange={e=>setNewTitle(e.target.value)}/><button aria-label="Save name"><Check size={16}/></button><button type="button" aria-label="Cancel rename" onClick={()=>setEditing("")}><X size={15}/></button></form>:
+      deleting===t.id?<><span>Delete chat?</span><button onClick={()=>{chat.remove(t.id);setDeleting("");}}>Delete</button><button onClick={()=>setDeleting("")}>Cancel</button></>:
+      <><button onClick={()=>{chat.select(t.id);backToChat();}}>{t.title}</button><button aria-label={"Rename "+t.title} onClick={()=>{setNewTitle(t.title);setEditing(t.id);}}><PenLine size={14}/></button><button aria-label={"Delete "+t.title} onClick={()=>setDeleting(t.id)}><Trash2 size={14}/></button></>}
+    </div>)}</div>
+   {!chat.threads.some(t=>t.title.toLowerCase().includes(search.toLowerCase()))&&<p>No chats found.</p>}
+   <small>Saved on this device</small>
+  </aside>
+  <div className="chat-main">
+   <header className="chat-head">
+    <div className="aio-heading"><Iris/><div><b>AIO</b><small>Auronix Intelligence</small></div></div>
+    <div className="aio-tools">
+     {hasMessages&&<button onClick={newThread} title="New chat" aria-label="Start new chat"><SquarePen/></button>}
+     <button className="chat-history-toggle" onClick={()=>setHistory(!history)} aria-expanded={history} aria-label="Conversation history" title="Chat history">{compact?<History/>:<PanelLeft/>}</button>
+     {compact&&<><Link href="/aio" title="Expand chat" aria-label="Expand chat" onClick={close}><Maximize2/></Link><button aria-label="Close assistant" title="Close" onClick={close}><X/></button></>}
+    </div>
+   </header>
+   <div ref={scroll} className="chat-scroll" onScroll={e=>{const n=e.currentTarget;follow.current=n.scrollHeight-n.scrollTop-n.clientHeight<90;setAtEnd(follow.current);}}>
+    {!hasMessages&&<section className="chat-welcome">
+     <div className="chat-greeting">{!compact&&<Iris/>}<h2>What can we <em>build together?</em></h2></div>
+     <div className="chat-suggestions">
+      <span>Start a conversation</span>
+      {choices.map(([title,q],i)=>{const Icon=[PanelsTopLeft,Layers3,ReceiptText][i];return <button key={title} disabled={!ready} onClick={()=>void send(q)}><Icon size={19}/>{title}<ArrowRight size={17}/></button>;})}
+     </div>
+    </section>}
+    <div className="chat-log" role="log" aria-label="Chat messages" aria-busy={inProgress} key={chat.id}>
+    {thread?.messages.map((m,i)=>{
+     const last=i===thread.messages.length-1;
+     return <article key={i} className={"message "+m.role+(last&&streaming?" writing":"")}>
+      {m.role==="user"?<p>{m.content}</p>:<>
+       <span className="answer-author"><Iris/> AIO</span>
+       <div className="markdown"><Markdown remarkPlugins={[gfm]} skipHtml components={{img:()=>null,a:({href,children})=><a href={href} rel="noopener noreferrer" target="_blank">{children}</a>}}>{m.content}</Markdown></div>
+       {!!m.sources?.length&&<ul className="sources">{m.sources.map(s=><li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title} <ArrowUpRight size={13}/></a></li>)}</ul>}
+       {!(last&&inProgress)&&<div className="row message-actions">
+        <button onClick={async()=>{try{await navigator.clipboard.writeText(m.content);setCopy(i);setTimeout(()=>setCopy(null),2000);}catch{setCopy(null);}}}>{copy===i?<Check size={15}/>:<Copy size={15}/>} {copy===i?"Copied":"Copy"}</button>
+        {last&&lastUser&&!chat.error&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}><RotateCcw size={15}/> Regenerate</button>}
+        <button onClick={()=>saveBrief(m.content)}><FileText size={15}/>Use in brief</button>
+       </div>}
+      </>}
+     </article>;
+    })}
+    </div>
+    {inProgress&&!streaming&&<div className="thinking" role="status"><Iris/><span>Thinking</span><i/><i/><i/></div>}
+    {chat.error&&<div className="aio-error" role="alert">{chat.error}<div>{lastUser&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}><RotateCcw size={14}/>Retry</button>}<Link href="/contact" onClick={close}><Mail size={14}/>Contact our team</Link></div></div>}
+   </div>
+   <div className="chat-composer">
+    {!atEnd&&hasMessages&&<button className="to-live" aria-label="Jump to latest message" onClick={()=>{follow.current=true;if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;}}><ArrowDown size={16}/></button>}
+    <Proof onToken={setProof} attempt={attempt}/>
+    <form onSubmit={e=>{e.preventDefault();void send(draft);}}>
+     <textarea ref={composer} aria-label="Message AIO" rows={1} maxLength={3800} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message AIO…" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(draft);}}}/>
+     {inProgress?<button key="stop" type="button" className="button primary" aria-label="Stop generation" onClick={chat.stop}><Square fill="currentColor" size={15}/></button>:<button key="send" className="button primary" aria-label="Send message" disabled={!draft.trim()||!ready}><ArrowUp size={21}/></button>}
+    </form>
+    <div className="aio-fine"><span>AI can make mistakes</span><Link onClick={close} href="/contact"><MessageCircle size={13}/>Talk to our team</Link></div>
+   </div>
+  </div>
+ </div>;
 }
-export function AioLauncher(){const path=usePathname(),[open,setOpen]=useState(false);if(path==="/aio"||path.startsWith("/admin")||path.startsWith("/preview")||path==="/track")return null;return <>{open&&<Chat compact close={()=>setOpen(false)}/>}<button className="aio-launcher" onClick={()=>setOpen(!open)} aria-label={open?"Close AIO assistant":"Open AIO assistant"} aria-expanded={open}>{open?<X/>:<Sparkles/>}</button></>;}
-
+export function AioLauncher(){
+ const path=usePathname(),[open,setOpen]=useState(false);
+ const reduced=useReducedMotion();
+ const instant=reduced?{duration:0}:{duration:.32,ease:[.16,.86,.24,1] as const};
+ useEffect(()=>{setOpen(false);},[path]);
+ if(path==="/aio"||path.startsWith("/admin")||path.startsWith("/preview")||path==="/track")return null;
+ return <>
+  <AnimatePresence>
+   {open&&<motion.div key="popup" className="aio-layer" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.19}}>
+    <button className="aio-shade" tabIndex={-1} aria-label="Dismiss AIO" onClick={()=>setOpen(false)}/>
+    <motion.div className="aio-float" initial={reduced?false:{scale:.91,y:25}} animate={{scale:1,y:0}} exit={reduced?{}:{scale:.95,y:16}} transition={instant}>
+     <Chat compact close={()=>setOpen(false)}/>
+    </motion.div>
+   </motion.div>}
+  </AnimatePresence>
+  <button onPointerMove={moveLight} className="aio-launcher lens" onClick={()=>setOpen(!open)} aria-label={open?"Close AIO assistant":"Open AIO assistant"} aria-expanded={open}>
+   {open?<X size={23}/>:<Iris/>}
+  </button>
+ </>;
+}

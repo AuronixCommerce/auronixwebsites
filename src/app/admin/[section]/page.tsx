@@ -1,3 +1,4 @@
+import {ArrowUpRight} from "lucide-react";
 import Link from "next/link";
 import {notFound,redirect} from "next/navigation";
 import {AdminChrome,AdminTools} from "@/components/admin";
@@ -20,5 +21,5 @@ export default async function SectionPage({params,searchParams}:{params:Promise<
  const result=await query.limit(26).get().catch(()=>null);
  const docs=result?.docs.slice(0,25)||[];
  return <AdminChrome role={actor.role}><h1>{sections[section].label}</h1>{!result?<p className="notice">Records are unavailable. Check your Firestore configuration.</p>:<AdminTools section={section} rows={docs.map(d=>row(d,section))} canWrite={actor.role==="admin"}/>}
- <div className="actions">{after&&<Link href={"/admin/"+section}>First page</Link>}{result&&result.size>25&&<Link href={"/admin/"+section+"?after="+docs.at(-1)?.id}>Next page ↗</Link>}</div></AdminChrome>;
+ <div className="actions">{after&&<Link href={"/admin/"+section}>First page</Link>}{result&&result.size>25&&<Link href={"/admin/"+section+"?after="+docs.at(-1)?.id}>Next page <ArrowUpRight className="link-icon" aria-hidden="true" size={16}/></Link>}</div></AdminChrome>;
 }

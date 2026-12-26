@@ -1,0 +1,198 @@
+.link-icon{display:inline-block;vertical-align:middle;transition:transform .3s var(--curve)}
+a:hover .link-icon{transform:translate(2px,-2px)}
+summary span{transition:transform .3s var(--curve)}
+@keyframes iris-turn{to{transform:rotate(360deg)}}
+@keyframes chat-rise{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes send-up{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes aio-wave{0%,70%,100%{transform:translateY(0);opacity:.5}35%{transform:translateY(-4px);opacity:1}}
+@keyframes shine-type{to{background-position:-200% center}}
+@keyframes breathe{50%{opacity:.22}}
+@keyframes bloom{from{transform:scale(1.06)}to{transform:none}}
+.iris{width:34px;height:34px;animation:iris-turn 22s linear infinite}
+.aio-launcher,.on-sky~.aio-launcher{display:flex;align-items:center;justify-content:center;gap:10px;width:auto;min-width:56px;height:56px;padding:0 19px 0 11px;border-radius:60px;background:#204cdf;color:white;font-size:14px;font-weight:700;letter-spacing:-.025em;box-shadow:0 6px 28px #081e6738,0 2px 4px #081e6710;transition:transform .32s var(--curve),background .32s,box-shadow .32s;z-index:85}
+.on-sky~.aio-launcher{background:white;color:#1744cf}
+.aio-launcher:hover{transform:translateY(-3px);box-shadow:0 12px 32px #172b6936}
+.aio-launcher:active{transform:scale(.96)}
+.aio-launcher[aria-expanded=true]{padding:0;width:56px;height:56px;box-shadow:0 8px 32px #10162324}
+.aio-launcher:hover .iris,.aio-ui.generating .iris{animation-duration:4s}
+.aio-layer,.aio-shade{position:fixed;inset:0;z-index:81}
+.aio-shade{width:100%;height:100%;background:#06173726;cursor:default}
+.aio-float{position:fixed;z-index:82;bottom:101px;right:3%;width:min(420px,calc(100vw - 36px));height:min(638px,calc(100dvh - 121px));transform-origin:94% 100%}
+.aio-ui{--chat-wash:color-mix(in srgb,var(--card) 87%,var(--soft));--hover:color-mix(in srgb,var(--accent) 7%,var(--card));--ui-text:var(--ink);background:var(--card);color:var(--ink);outline:none}
+.chat-panel.aio-ui{position:relative;inset:auto;width:100%;height:100%;border:0;border-radius:27px;isolation:isolate;animation:none;box-shadow:0 24px 80px #04143940,0 4px 20px #12152713,0 0 0 1px #10182717}
+.chat-shell.aio-ui{grid-template-columns:248px minmax(0,1fr);position:relative;height:calc(100dvh - 128px);margin-top:18px}
+.aio-ui .chat-main{position:relative;overflow:hidden;isolation:isolate}
+.aio-ui .chat-head{display:flex;flex:none;align-items:center;gap:6px;padding:15px 20px;border-bottom:1px solid var(--line)}
+.aio-heading,.aio-tools,.answer-author,.aio-fine,.aio-fine a,.aio-error a,.aio-error button,.to-live,.history-close{display:flex;align-items:center}
+.aio-ui .chat-head svg{color:inherit}
+.aio-ui .chat-head .iris{color:var(--accent)}
+.aio-heading{gap:10px;line-height:1.15}
+.aio-heading b{font-size:18px;font-weight:700;letter-spacing:-.048em}
+.aio-heading small{font-size:11px;font-weight:600;margin-top:2px;letter-spacing:-.01em}
+.aio-tools{gap:1px}
+.aio-ui .aio-tools :is(button,a),.history-close,.to-live{width:38px;height:38px;align-items:center;justify-content:center;border-radius:50%;transition:background .3s,transform .25s var(--curve)}
+.aio-tools svg{width:19px;height:19px;stroke-width:1.8}
+.aio-tools :is(button,a):hover,.history-close:hover{background:var(--soft);transform:scale(1.06)}
+.aio-tools :is(button,a):active,.aio-ui button:active{transform:scale(.95)}
+.aio-ui .chat-scroll{padding:0;scrollbar-width:thin;overscroll-behavior:contain;scrollbar-color:var(--line) transparent}
+.chat-panel .chat-head{padding:14px 16px 14px 20px}
+.chat-panel .chat-head .chat-history-toggle{display:inline-flex}
+.aio-ui .chat-welcome{margin:0 auto;padding:0;max-width:none}
+.aio-ui .chat-welcome:before{display:none}
+.chat-panel.is-empty .chat-head{color:white;position:absolute;inset:0 0 auto;border:0;z-index:3;background:linear-gradient(#102873b3,transparent)}
+.chat-panel.is-empty .chat-head small,.chat-panel.is-empty .chat-head .iris{color:white}
+.chat-panel.is-empty .aio-tools :is(button,a):hover{background:#ffffff29}
+.chat-panel.is-empty .chat-head :focus-visible{outline-color:white}
+.chat-panel .chat-greeting{position:relative;isolation:isolate;overflow:hidden;color:white;text-align:left;padding:84px 23px 70px;min-height:234px;background:#114abe}
+.chat-panel .chat-greeting:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,#042b89d9 0%,#0a44ab24 62%,#0e56ce05),url('/branding/alps.webp') 86% 65%/cover;animation:bloom 1.25s var(--curve)}
+.chat-panel .chat-greeting h2{font-size:40px;line-height:1.04;letter-spacing:-.054em;font-weight:600;animation:chat-rise .5s .05s var(--curve) both;text-shadow:0 1px 14px #09277136}
+.chat-greeting h2 em{display:block;letter-spacing:-.045em}
+.chat-shell .chat-welcome{padding:clamp(28px,8vh,98px) 16px 0}
+.chat-shell .chat-greeting .iris{margin:0 auto 22px;width:63px;height:63px;color:var(--accent)}
+.chat-shell .chat-greeting h2{font-size:clamp(39px,4.4vw,64px);font-weight:600;animation:chat-rise .5s var(--curve) both}
+.chat-shell .chat-greeting h2 em{color:var(--accent)}
+.aio-ui .chat-suggestions{display:grid;grid-template-columns:1fr;gap:8px;padding:0 22px;margin:32px auto 14px;max-width:530px}
+.chat-panel .chat-suggestions{margin-top:21px}
+.aio-ui .chat-suggestions>span{text-align:left;font-size:12px;letter-spacing:.005em;font-weight:600;color:var(--muted);margin-bottom:3px}
+.aio-ui .chat-suggestions button{font-size:14px;font-weight:600;letter-spacing:-.02em;min-height:50px;display:flex;gap:13px;padding:11px 15px;align-items:center;justify-content:flex-start;background:var(--card);border:1px solid var(--line);border-radius:15px;transition:background .22s,border-color .22s;animation:chat-rise .48s var(--curve) both}
+.aio-ui .chat-suggestions button:nth-child(2){animation-delay:.1s}
+.aio-ui .chat-suggestions button:nth-child(3){animation-delay:.16s}
+.aio-ui .chat-suggestions button:nth-child(4){animation-delay:.22s}
+.aio-ui .chat-suggestions button:hover{background:var(--hover);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.aio-ui .chat-suggestions button svg:last-child{margin-left:auto;color:var(--muted);transition:transform .27s var(--curve)}
+.aio-ui .chat-suggestions button:hover svg:last-child{transform:translateX(4px);color:var(--accent)}
+.aio-ui .chat-composer{position:relative;flex:none;padding:10px 18px 16px}
+.aio-ui .chat-composer form{background:var(--chat-wash);border-radius:23px;align-items:flex-end;box-shadow:0 4px 15px #0d26630a;padding:9px;transition:box-shadow .25s,border-color .25s}
+.aio-ui .chat-composer form:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 9%,transparent);border-color:color-mix(in srgb,var(--accent) 58%,var(--line))}
+.aio-ui .chat-composer textarea{resize:none;min-height:43px;max-height:125px;border:0;padding:11px 8px;line-height:21px;outline:none;background:transparent}
+.aio-ui .chat-composer textarea::placeholder{color:var(--muted)}
+.aio-ui .chat-composer button.button{height:43px;min-height:43px;width:43px;flex:none;animation:send-up .3s var(--curve) both;border-radius:50%;padding:0}
+.aio-ui .chat-composer button.button:disabled{opacity:.55}
+.aio-ui .chat-composer button.button:hover svg{transform:translateY(-2px)}
+.aio-ui .chat-composer button[aria-label="Stop generation"]{background:var(--ink);color:var(--card)}
+.to-live{position:absolute;bottom:100%;left:calc(50% - 19px);background:var(--card);border:1px solid var(--line);box-shadow:0 4px 16px #0001}
+.aio-fine{justify-content:space-between;color:var(--muted);font-size:11px;padding:11px 6px 0}
+.aio-fine a{gap:5px;font-weight:600;color:var(--ink)}
+.aio-fine a:hover{color:var(--accent)}
+.aio-ui .chat-log{padding-inline:21px}
+.aio-ui .message{margin:20px auto;font-size:15px;line-height:1.65;animation:chat-rise .34s var(--curve)}
+.aio-ui .message.user p{background:#3156d9;color:white;padding:11px 16px;border-radius:20px 20px 5px 20px;line-height:1.55;font-size:inherit;max-width:90%}
+.answer-author,.aio-ui .thinking{font-size:14px;font-weight:700;gap:7px;color:var(--accent);letter-spacing:-.02em}
+.answer-author .iris,.aio-ui .thinking .iris{width:23px;height:23px}
+.aio-ui .markdown{margin-top:9px}
+.aio-ui .markdown p{line-height:1.65}
+.aio-ui .markdown h2,.aio-ui .markdown h3{font:700 17px/1.35 Manrope,sans-serif;letter-spacing:-.03em}
+.aio-ui .message-actions{gap:14px;color:var(--muted);margin-top:12px;animation:send-up .26s var(--curve)}
+.aio-ui .message-actions button{height:31px;font-size:12px;font-weight:600;transition:color .2s}
+.aio-ui .message-actions button:hover{color:var(--accent)}
+.message-actions button:hover svg{transform:translateY(-2px)}
+.message-actions svg{transition:transform .25s var(--curve)}
+.aio-ui .thinking{margin:15px auto;max-width:700px;padding-inline:22px;display:flex;gap:5px;animation:send-up .28s var(--curve)}
+.thinking span{background:linear-gradient(90deg,var(--muted) 25%,var(--accent) 50%,var(--muted) 75%);background-size:200% 100%;background-clip:text;color:transparent;animation:shine-type 2.3s linear infinite;margin:0 4px}
+.aio-ui .thinking i{width:4px;height:4px;animation:aio-wave 1.14s ease-in-out infinite}
+.aio-ui .thinking i:nth-last-child(2){animation-delay:.12s}.aio-ui .thinking i:last-child{animation-delay:.24s}
+.writing .markdown>:last-child:after{content:"";display:inline-block;margin-left:5px;border-radius:10px;width:7px;height:13px;background:var(--accent);animation:breathe .8s ease-in-out infinite}
+.aio-error{background:var(--soft);border-radius:15px;margin:12px auto;padding:13px 15px;max-width:min(700px,calc(100% - 40px));font-size:14px}
+.aio-error>div{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;color:var(--accent);font-size:13px;font-weight:700}
+.aio-error :is(a,button){gap:5px;padding-block:4px}
+.aio-ui .chat-sidebar{padding:20px 13px;gap:17px;min-width:0;grid-template-columns:minmax(0,1fr);background:var(--chat-wash)}
+.aio-ui .chat-sidebar>.row{padding:0 6px}
+.aio-ui .chat-sidebar small{color:var(--muted);font-size:11px;padding-inline:8px}
+.find-chat{position:relative}
+.find-chat svg{position:absolute;top:14px;left:12px;color:var(--muted)}
+.find-chat input[type=search]{border-radius:14px;padding-left:36px;font-size:14px}
+.thread-list>div{align-items:center;gap:1px;padding:3px;border-radius:12px}
+.thread-list>div:hover{background:var(--soft)}
+.thread-list>div>button{height:39px}
+.thread-list button:hover{color:var(--accent)}
+.thread-list>div>span{font-size:12px;flex:1;padding:5px}
+.thread-list form{display:flex;align-items:center;min-width:0}
+.thread-list form input{min-width:0}
+.history-close{display:none}
+.chat-panel .chat-sidebar{display:none}
+.chat-panel .chat-sidebar.open{display:grid;position:absolute;inset:0;max-height:none;z-index:6;width:100%;background:var(--card);animation:chat-rise .3s var(--curve)}
+.chat-panel .history-close{display:flex}
+@media(max-width:940px){
+ .chat-shell.aio-ui{grid-template-columns:minmax(0,1fr)}
+ .chat-shell .chat-history-toggle,.chat-shell .history-close{display:flex}
+ .chat-shell .chat-sidebar{display:none}
+ .chat-shell .chat-sidebar.open{display:grid;position:absolute;inset:0;max-height:none;z-index:6;animation:chat-rise .3s var(--curve);background:var(--card)}
+ .aio-launcher span{display:none}
+ .aio-launcher,.on-sky~.aio-launcher{padding:0;width:52px;height:52px;min-width:0}
+}
+@media(max-width:600px){
+ .aio-float{inset:0;width:100%;height:100dvh;transform-origin:bottom center}
+ .chat-panel.aio-ui{border-radius:0;padding-bottom:env(safe-area-inset-bottom)}
+ .aio-launcher[aria-expanded=true]{display:none}
+ .aio-ui .chat-head{padding:14px}
+ .chat-panel .chat-head{padding-top:calc(14px + env(safe-area-inset-top))}
+ .chat-panel .chat-greeting{padding-top:calc(95px + env(safe-area-inset-top));padding-bottom:90px}
+ .chat-panel .chat-greeting h2{font-size:clamp(34px,10vw,45px)}
+ .chat-panel .chat-suggestions{margin-top:26px}
+ .aio-ui .chat-suggestions button{min-height:54px}
+ .chat-shell.aio-ui{height:calc(100dvh - 91px);min-height:370px}
+ .chat-shell .chat-welcome{padding:28px 0 0}
+ .chat-shell .chat-greeting .iris{height:45px;width:45px;margin-bottom:14px}
+ .chat-shell .chat-greeting h2{font-size:35px}
+ .chat-shell .chat-suggestions{margin-top:20px}
+ .aio-ui .chat-composer{padding:9px 12px 13px}
+ .aio-ui .chat-composer textarea{font-size:16px}
+ .aio-ui .message-actions{gap:9px}
+ .aio-ui .chat-log{padding-inline:16px}
+ .aio-ui .chat-suggestions{padding-inline:16px}
+ .aio-ui .aio-tools :is(a,button){width:40px;height:40px}
+}
+@media(max-height:720px){
+ .chat-panel .chat-greeting{padding:74px 19px 45px;min-height:0}
+ .chat-panel .chat-greeting h2{font-size:32px}
+ .chat-panel .chat-suggestions{margin-top:12px;gap:5px}
+ .chat-panel .chat-suggestions button{min-height:43px;padding-block:8px}
+}
+@media(max-height:500px){.aio-float{inset:0;width:100%;height:100dvh}.aio-launcher[aria-expanded=true]{display:none}.aio-ui.chat-panel{border-radius:0}}
+@media(prefers-reduced-motion:reduce){.thinking span{color:var(--muted)}}
+
+/* Refractive controls. The pale rim and inner shadow keep the edge
+   distinguishable as a light or dark section moves behind the dock. */
+:root{--dock-edge:max(3vw,18px);--dock-y:calc(env(safe-area-inset-bottom,0px) + 28px);--lens-size:58px}
+.mobile-cta{display:block;position:fixed;z-index:61;left:auto;right:calc(var(--dock-edge) + var(--lens-size) + 10px);bottom:var(--dock-y);width:auto;animation:dock-arrive .56s cubic-bezier(.16,1.34,.38,1) both}
+@keyframes dock-arrive{from{opacity:0;transform:translate(14px,9px) scale(.86)}to{opacity:1;transform:none}}
+.mobile-cta .lens{padding:0 21px;min-height:var(--lens-size);font-size:14px;letter-spacing:-.025em;white-space:nowrap}
+.aio-launcher.lens,.on-sky~.aio-launcher.lens{bottom:var(--dock-y);right:var(--dock-edge);padding:0;width:var(--lens-size);height:var(--lens-size);min-width:0}
+body .button.lens,body .aio-launcher.lens{
+ --tint:rgba(244,249,255,.67);--edge:#fff9;--ink:#091d43;
+ isolation:isolate;overflow:hidden;border:1px solid var(--edge);border-radius:999px;
+ color:var(--ink);background:linear-gradient(155deg,#fffb 0%,#fff2 33%,#dae6ff0a 62%,#faffff75),var(--tint);
+ -webkit-backdrop-filter:blur(19px) saturate(185%);backdrop-filter:blur(19px) saturate(185%);
+ box-shadow:inset 0 1px 1px #fffffff2,inset 0 -1px 2px #ffffffc9,inset 1px -3px 7px #32548b29,0 1px 2px #071b4021,0 7px 24px #061a412b;
+ transition:transform .48s cubic-bezier(.18,1.65,.42,1),box-shadow .32s,background-color .3s;
+}
+body .button.lens{position:relative}
+body .aio-launcher.lens{--ink:#1548cf}
+body .aio-launcher.lens .iris{width:36px;height:36px;filter:drop-shadow(0 1px 1px #fff6)}
+body .mobile-cta .lens,body .nav-wrap:not(.on-sky) .nav-cta.lens{
+ --tint:rgba(15,61,204,.85);--ink:white;--edge:#b9dcffb3;
+ background:linear-gradient(155deg,#cde5ff6e,#4698ff13 34%,#00118a24 62%,#76c8ff47),var(--tint);
+}
+.lens::before,.lens::after{content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;z-index:-1}
+.lens::before{background:radial-gradient(ellipse at var(--glint-x,28%) var(--glint-y,0%),#ffffff57,transparent 62%);opacity:0;transition:opacity .25s}
+.lens::after{background:linear-gradient(115deg,transparent 35%,#ffffff47 49%,transparent 62%);transform:translateX(-115%)}
+@keyframes glass-sweep{to{transform:translateX(115%)}}
+@media(hover:hover){
+ body .lens:is(.button,.aio-launcher):hover{transform:translateY(-3px) scale(1.035)}
+ .lens:hover::before{opacity:.8}
+ .lens:hover::after{animation:glass-sweep .8s ease-out}
+}
+body .lens:is(.button,.aio-launcher):active{transform:scale(.93);transition-duration:.12s}
+body:has(.aio-layer,.mobile-nav) .mobile-cta{display:none}
+@media(max-width:680px){
+ :root{--dock-edge:14px;--dock-y:calc(env(safe-area-inset-bottom,0px) + 15px);--lens-size:54px}
+ .mobile-cta{left:max(var(--dock-edge),calc(100% - 324px))}
+ .mobile-cta .lens{width:100%;padding:0 12px}
+ body:has(.lab:focus-within) .mobile-cta{display:none}
+}
+@media(prefers-reduced-transparency:reduce){
+ body .button.lens,body .aio-launcher.lens{background:#f5f8ff;color:#133db8}
+}
+@media(prefers-reduced-motion:reduce){
+ body .lens:is(.button,.aio-launcher):is(:hover,:active){transform:none}
+}

@@ -6,7 +6,50 @@ test("homepage fits all requested widths",async({page})=>{for(const width of [32
 test("mobile navigation, theme, and demo cart",async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto("/");await page.getByRole("button",{name:"Open navigation"}).click();await expect(page.getByRole("navigation",{name:"Mobile navigation"})).toBeVisible();const theme=page.getByRole("button",{name:/Switch to .* mode/});const before=await theme.getAttribute("aria-label");await theme.click();expect(await theme.getAttribute("aria-label")).not.toEqual(before);await page.goto("/demos/retail");await page.getByRole("button",{name:"Mobile",exact:true}).click();await page.getByRole("button",{name:"Add Stoneware vessel"}).click();await expect(page.getByRole("heading",{name:"Demo shopping bag (1)"})).toBeVisible();});
 test("planner generates a real attachment",async({page})=>{await page.goto("/planner");await page.getByLabel("Business name").fill("Example Workshop");await page.getByLabel("Industry").selectOption("Retail shops");await page.getByRole("button",{name:"Continue"}).click();await page.getByLabel("Website objectives").fill("Grow local enquiries");for(let i=0;i<7;i++)await page.getByRole("button",{name:"Continue"}).click();const file=page.waitForEvent("download");await page.getByRole("button",{name:"Download brief"}).click();expect((await file).suggestedFilename()).toBe("Auronix-Website-Brief.txt");});
 test("admin and preview reject unauthenticated access",async({page,request})=>{await page.goto("/admin/leads");await expect(page).toHaveURL(/\/admin\/login$/);expect((await request.get("/api/admin/export")).status()).toBe(403);expect((await request.get("/preview/invalid-token")).status()).toBe(404);});
-test("AIO shows honest configuration state",async({page})=>{await page.goto("/aio");await page.getByRole("textbox",{name:"Message AIO"}).fill("What is included in the free concept?");await page.getByRole("button",{name:"Send message"}).click();await expect(page.getByRole("alert").filter({hasText:"requires an Auronix developer key"})).toBeVisible();});
+test("AIO lets the visitor stop, retry and continue in full chat",async({page,browser})=>{
+ let attempts=0;
+ let release!:()=>void;
+ const hold=new Promise<void>(resolve=>{release=resolve;});
+ await page.route("**/api/aio",async route=>{
+  if(++attempts===1){await hold;await route.abort().catch(()=>{});return;}
+  await route.fulfill({status:503,json:{error:"Service unavailable"}});
+ });
+ await page.goto("/");
+ await page.getByRole("button",{name:"Open AIO assistant"}).click();
+ const composer=page.getByLabel("Message AIO");
+ await composer.fill("Plan a local furniture site");
+ await page.getByRole("button",{name:"Send message"}).click();
+ await expect.poll(()=>attempts).toBe(1);
+ await page.getByRole("button",{name:"Stop generation"}).click();
+ release();
+ await expect(page.getByText(/Reply stopped/)).toBeVisible();
+ await page.getByRole("button",{name:"Retry"}).click();
+ await expect(page.getByText(/Service unavailable/)).toBeVisible();
+ await composer.fill("A new draft");
+ await page.getByLabel("Expand chat").click();
+ await expect(page).toHaveURL(/\/aio$/);
+ await expect(composer).toHaveValue("A new draft");
+ await expect(page.locator(".message.user")).toHaveCount(1);
+ const other=await browser.newPage();
+ await other.goto(new URL("/aio",page.url()).href);
+ await expect(other.getByLabel("Message AIO")).toHaveValue("");
+ await expect(other.getByText("Plan a local furniture site")).toHaveCount(0);
+ await other.close();
+});
+test("floating glass controls fit a small screen and open the right destinations",async({page})=>{
+ await page.setViewportSize({width:320,height:650});
+ await page.goto("/");
+ await page.evaluate(()=>window.scrollTo({top:900,behavior:"instant"}));
+ const demo=page.locator(".mobile-cta a"),aio=page.locator(".aio-launcher");
+ await expect(demo).toBeVisible();
+ await expect(aio).toBeVisible();
+ await aio.click();
+ await expect(demo).toBeHidden();
+ await expect(page.getByLabel("Message AIO")).toBeVisible();
+ await page.getByLabel("Close assistant",{exact:true}).click();
+ await demo.click();
+ await expect(page).toHaveURL(/\/free-demo$/);
+});
 
 
 test("homepage styles and responsive concept explorer",async({page})=>{
@@ -74,6 +117,7 @@ test("brand assets stay downloadable on a phone",async({page,request})=>{
  await page.goto("/brand");
  await expect(page.getByRole("heading",{name:"Logo & brand assets."})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+ await expect(page.locator("a[download]")).toHaveCount(9);
  const links=await page.locator("a[download]").evaluateAll(els=>els.map(el=>el.getAttribute("href")||""));
  expect(links).toHaveLength(9);
  for(const url of links){

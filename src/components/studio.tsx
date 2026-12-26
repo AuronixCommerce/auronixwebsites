@@ -1,4 +1,5 @@
 "use client";
+import {moveLight} from "./lens";
 import {useRef,useState} from "react";
 import Link from "next/link";
 import {ShoppingBag,Menu,ArrowDown,ArrowRight,ArrowUpRight,ArrowLeft,MousePointer2,Monitor,Smartphone,Type,RotateCcw} from "lucide-react";
@@ -61,7 +62,7 @@ export function StudioHero(){
      </div>
      <p>We design and build custom websites. See a homepage concept for your business before you spend a penny.</p>
      <div className="actions">
-       <Link href="/free-demo" className="button white-button">Request free demo <ArrowUpRight size={18}/></Link>
+       <Link href="/free-demo" onPointerMove={moveLight} className="button white-button lens">Request free demo <ArrowUpRight size={18}/></Link>
        <Link href="#showcase" className="button see-work">Explore our work <ArrowDown size={17}/></Link>
      </div>
    </div>
