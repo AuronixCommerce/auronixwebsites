@@ -145,3 +145,47 @@ test("a personal concept carries into the editable request",async({page})=>{
  await page.getByRole("button",{name:"Continue"}).click();
  await expect(page.getByLabel("Design preferences")).toHaveValue(/Serein Studio · Classic/);
 });
+
+test("search morphs in place, matches accents, and supports keyboard selection",async({page})=>{
+ await page.goto("/");
+ const button=page.getByRole("button",{name:"Search",exact:true});
+ await button.click();
+ const input=page.getByRole("combobox",{name:"Search the website"});
+ await expect(input).toBeFocused();
+ await expect(page).toHaveURL(/\/$/);
+ await input.fill("cafe");
+ await expect(page.getByRole("option",{name:/Folio Coffee/})).toBeVisible();
+ await input.press("Escape");
+ await expect(button).toBeFocused();
+ await page.keyboard.press("Control+k");
+ await input.fill("shopify");
+ await input.press("ArrowDown");
+ await expect(page.getByRole("option",{selected:true})).toContainText("Shopify");
+ await input.press("Enter");
+ await expect(page).toHaveURL(/services\/ecommerce$/);
+ await expect(page.locator(".find-overlay")).toHaveCount(0);
+});
+test("mobile navigation switches to search and dismisses without navigating",async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto("/pricing");
+ await page.getByLabel("Open navigation").click();
+ await page.getByRole("button",{name:"Search",exact:true}).click();
+ const input=page.getByRole("combobox");
+ await input.fill("missing123456789");
+ await expect(page.getByText("No matches found")).toBeVisible();
+ await page.getByRole("button",{name:"Clear",exact:true}).click();
+ await expect(input).toBeFocused();
+ await expect(page.getByRole("option")).toHaveCount(5);
+ await page.mouse.click(18,640);
+ await expect(input).toBeHidden();
+ await expect(page).toHaveURL(/pricing$/);
+});
+test("desktop menu provides industry pages and linked demo previews",async({page})=>{
+ await page.goto("/");
+ await page.getByRole("button",{name:"Industries"}).click();
+ const menu=page.locator("#explore-panel");
+ await menu.getByText("Salons").hover();
+ await expect(menu.locator(".explore-feature")).toHaveAttribute("href","/demos/salons");
+ await menu.getByText("Salons").click();
+ await expect(page).toHaveURL(/industries\/salons$/);
+});

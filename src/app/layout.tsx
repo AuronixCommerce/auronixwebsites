@@ -5,6 +5,7 @@ import "./globals.css";
 import "./studio.css";
 import "./identity.css";
 import "./aio.css";
+import "./overlays.css";
 export const metadata:Metadata={metadataBase:new URL(site.domain),title:{default:"Auronix Websites — Websites that mean business",template:"%s | Auronix Websites"},description:"Business web design and development from Auronix Commerce LLC. Request a free personalised homepage concept.",openGraph:{title:site.name,description:site.tagline,images:["/opengraph-image"]},icons:{icon:"/branding/icon.svg",apple:"/branding/icon.png"}};
 export default function Layout({children}:{children:React.ReactNode}){return <html lang="en" suppressHydrationWarning><body><Shell>{children}</Shell></body></html>;}
 

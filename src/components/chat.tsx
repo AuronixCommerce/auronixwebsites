@@ -4,7 +4,7 @@ import {ArrowUp,ArrowUpRight,ArrowRight,ArrowDown,Check,Copy,History,Maximize2,P
 import {AnimatePresence,motion,useReducedMotion} from "framer-motion";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {createContext,useContext,useEffect,useRef,useState} from "react";
+import {createContext,useContext,useId,useEffect,useRef,useState} from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import {Proof} from "./proof";
@@ -102,6 +102,17 @@ function Iris(){
   {Array.from({length:12},(_,i)=><path key={i} d="M24 3C34 3 41 10 41 18C41 24 36 30 29 31" transform={"rotate("+i*30+" 24 24)"} stroke="currentColor" strokeLinecap="round" strokeWidth="2.1"/>)}
  </svg>;
 }
+function VoiceMark(){
+ const gradient=useId().replace(/:/g,"");
+ return <svg aria-hidden="true" viewBox="0 0 120 120" className="aio-orbit">
+  <defs><linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+   <stop stopColor="#95deff"/><stop offset=".38" stopColor="#477eff"/><stop offset=".73" stopColor="#163cce"/><stop offset="1" stopColor="#78caff"/>
+  </linearGradient></defs>
+  <g fill="none" stroke={"url(#"+gradient+")"} strokeWidth="1.45">
+   {Array.from({length:36},(_,i)=><ellipse key={i} cx="60" cy="60" rx={47+6*Math.sin(i*Math.PI/6)} ry={20+9*Math.cos(i*Math.PI/9)} transform={"rotate("+i*5+" 60 60)"}/>)}
+  </g>
+ </svg>;
+}
 export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
  const chat=useContext(Context)!;
  const path=usePathname();
@@ -134,8 +145,17 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
   const mobile=matchMedia("(max-width:600px)").matches;
   const original=document.body.style.overflow;
   if(mobile)document.body.style.overflow="hidden";
+  const screen=window.visualViewport;
+  const frame=root.current?.closest<HTMLElement>(".aio-float");
+  const resize=()=>{
+   if(frame&&screen&&mobile){
+    frame.style.height=screen.height+"px";
+    frame.style.top=screen.offsetTop+"px";
+   }
+  };
+  resize();screen?.addEventListener("resize",resize);screen?.addEventListener("scroll",resize);
   if(!mobile)composer.current?.focus({preventScroll:true});else root.current?.focus({preventScroll:true});
-  return ()=>{document.body.style.overflow=original;held?.focus({preventScroll:true});};
+  return ()=>{screen?.removeEventListener("resize",resize);screen?.removeEventListener("scroll",resize);document.body.style.overflow=original;held?.focus({preventScroll:true});};
  },[compact]);
  useEffect(()=>{
   const el=composer.current;if(!el)return;
@@ -155,12 +175,13 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
    }catch{setDraft("Create a structured project brief from our conversation. Return only a JSON object.");composer.current?.focus();}
  }
  function backToChat(){setHistory(false);setEditing("");setDeleting("");composer.current?.focus();}
+ useEffect(()=>{if(history)root.current?.querySelector<HTMLInputElement>(".find-chat input")?.focus();},[history]);
  function newThread(){chat.newChat();backToChat();}
  function keyDown(e:React.KeyboardEvent<HTMLDivElement>){
   if(e.key==="Escape"){if(history)backToChat();else if(compact)close?.();}
   if((e.ctrlKey||e.metaKey)&&e.key==="/"){e.preventDefault();composer.current?.focus();}
   if(e.key==="Tab"&&compact&&root.current){
-   const targets=Array.from(root.current.querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input,textarea")).filter(el=>el.getClientRects().length);
+   const targets=Array.from((history?root.current.querySelector(".chat-sidebar")||root.current:root.current).querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input,textarea")).filter(el=>el.getClientRects().length);
    const first=targets[0],last=targets.at(-1);
    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
@@ -191,10 +212,10 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
    </header>
    <div ref={scroll} className="chat-scroll" onScroll={e=>{const n=e.currentTarget;follow.current=n.scrollHeight-n.scrollTop-n.clientHeight<90;setAtEnd(follow.current);}}>
     {!hasMessages&&<section className="chat-welcome">
-     <div className="chat-greeting">{!compact&&<Iris/>}<h2>What can we <em>build together?</em></h2></div>
+     <div className="chat-greeting">{compact?<><VoiceMark/><h2>How can I help?</h2><p>Ask me about your website.</p></>:<><Iris/><h2>What can we <em>build together?</em></h2></>}</div>
      <div className="chat-suggestions">
-      <span>Start a conversation</span>
-      {choices.map(([title,q],i)=>{const Icon=[PanelsTopLeft,Layers3,ReceiptText][i];return <button key={title} disabled={!ready} onClick={()=>void send(q)}><Icon size={19}/>{title}<ArrowRight size={17}/></button>;})}
+      {!compact&&<span>Start a conversation</span>}
+      {choices.map(([title,q],i)=>{const Icon=[PanelsTopLeft,Layers3,ReceiptText][i];return <button key={title} disabled={!ready} onClick={()=>void send(q)}><Icon size={18}/>{title}{compact?<ArrowUpRight size={16}/>:<ArrowRight size={17}/>}</button>;})}
      </div>
     </section>}
     <div className="chat-log" role="log" aria-label="Chat messages" aria-busy={inProgress} key={chat.id}>
@@ -232,14 +253,14 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
 export function AioLauncher(){
  const path=usePathname(),[open,setOpen]=useState(false);
  const reduced=useReducedMotion();
- const instant=reduced?{duration:0}:{duration:.32,ease:[.16,.86,.24,1] as const};
+ const spring=reduced?{duration:0}:{type:"spring" as const,stiffness:360,damping:31,mass:.92};
  useEffect(()=>{setOpen(false);},[path]);
  if(path==="/aio"||path.startsWith("/admin")||path.startsWith("/preview")||path==="/track")return null;
  return <>
   <AnimatePresence>
    {open&&<motion.div key="popup" className="aio-layer" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.19}}>
     <button className="aio-shade" tabIndex={-1} aria-label="Dismiss AIO" onClick={()=>setOpen(false)}/>
-    <motion.div className="aio-float" initial={reduced?false:{scale:.91,y:25}} animate={{scale:1,y:0}} exit={reduced?{}:{scale:.95,y:16}} transition={instant}>
+    <motion.div className="aio-float" initial={reduced?false:{scale:.62,y:56,opacity:.2}} animate={{scale:1,y:0,opacity:1}} exit={reduced?{}:{scale:.77,y:42,opacity:0,transition:{duration:.18}}} transition={spring}>
      <Chat compact close={()=>setOpen(false)}/>
     </motion.div>
    </motion.div>}
