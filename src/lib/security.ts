@@ -16,8 +16,17 @@ export function safeEqual(a:string,b:string) {
 }
 export function originCheck(req:Request) {
   const configured = process.env.APP_URL;
-  const allowed = configured ? new URL(configured).origin : new URL(req.url).origin;
-  if(req.headers.get("origin")!==allowed) throw new HttpError(403,"Request origin is not allowed.");
+  const received = req.headers.get("origin");
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if(!received || (fetchSite && fetchSite!=="same-origin" && fetchSite!=="none")) throw new HttpError(403,"Request origin is not allowed.");
+  if(configured) {
+    if(received===new URL(configured).origin)return;
+    throw new HttpError(403,"Request origin is not allowed.");
+  }
+  const url=new URL(req.url);
+  const host=req.headers.get("host")||url.host;
+  const protocol=process.env.VERCEL==="1"?"https:":url.protocol;
+  if(received!==protocol+"//"+host)throw new HttpError(403,"Request origin is not allowed.");
 }
 export async function readJson(req:Request, max=32768):Promise<unknown> {
   if(!req.headers.get("content-type")?.startsWith("application/json")) throw new HttpError(415,"Expected a JSON request.");

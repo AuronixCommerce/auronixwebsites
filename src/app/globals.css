@@ -31,3 +31,10 @@ label{display:grid;gap:5px;font-weight:700;font-size:13px;min-width:0}input:not(
 @media(max-width:360px){.wrap{width:calc(100% - 24px)}.hero-art{height:282px}.hero-mobile{top:109px}.hero-mobile .demo-hero h2{font-size:13px}.hero-desktop .demo-hero h2{font-size:20px}.hero-desktop .demo-hero .photo{min-height:112px}.industry-grid h3{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
+/* Keep fixed-ratio portfolio artwork inside its grid track. */
+.work-card,.work-art{min-width:0;width:100%}
+.work-art>strong{overflow-wrap:anywhere}
+.hero h1{letter-spacing:-.066em;word-spacing:.035em}
+.hero-art-bottom{inset:auto 0 0;padding:7px 17px;background:#e5e8ef;border-top:1px solid #d7deeb;z-index:4}
+.dark .hero-art-bottom{background:#27344a;border-color:#40506b}
+@media(max-width:600px){.hero-art-bottom{padding:6px 10px}}
