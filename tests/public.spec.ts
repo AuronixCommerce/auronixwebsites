@@ -222,7 +222,7 @@ test("animated AIO artwork remains above the title",async({page})=>{
   await page.setViewportSize({width,height:844});
   await page.goto(width===390?"/":"/aio");
   if(width===390)await page.getByRole("button",{name:"Open AIO assistant"}).click();
-  const orb=page.locator(".chat-welcome .aio-orbit");
+  const orb=page.locator(".chat-welcome .aio-orbit:visible");
   await expect(orb).toBeVisible();
   await orb.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
   const fits=await orb.evaluate(node=>{

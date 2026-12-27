@@ -10,7 +10,7 @@ import {industries,nav,services,site} from "@/lib/content";
 import {AioLauncher,ChatProvider} from "./chat";
 export function Brand(){return <Link href="/" className="brand" aria-label="Auronix Websites home"><img src="/branding/logo.svg" alt="Auronix Websites" width="298" height="48"/></Link>;}
 export function Shell({children}:{children:React.ReactNode}){
- const path=usePathname(),privatePage=path.startsWith("/admin")||path.startsWith("/preview");
+ const path=usePathname(),privatePage=path==="/document"||path==="/verify"||path.startsWith("/admin")||path.startsWith("/preview");
  return <ChatProvider><a className="skip" href="#main">Skip to content</a>{!privatePage&&<Navigation/>}<main id="main">{children}</main>{!privatePage&&<Footer/>}{!privatePage&&<AioLauncher/>}</ChatProvider>;
 }
 function Navigation(){

@@ -18,6 +18,6 @@ export default async function SectionPage({params,searchParams}:{params:Promise<
  const result=await records(sections[section].collection).catch(()=>null);
  const start=(result?.findIndex(d=>d.id===after)??-1)+1;
  const docs=result?.slice(start,start+25)||[];
- return <AdminChrome role={actor.role}><h1>{sections[section].label}</h1>{!result?<p className="notice">Records are unavailable. Check your Firebase configuration.</p>:<AdminTools section={section} rows={docs.map(d=>row(d,section))} canWrite={actor.role==="admin"}/>}
+ return <AdminChrome role={actor.role}><h1>{sections[section].label}</h1>{(section==="quotations"||section==="invoices")&&<div className="actions"><Link className="button primary" href={"/admin/documents?new="+(section==="quotations"?"Quotation":"Invoice")}>Create in Document Studio</Link><Link className="button outline" href="/admin/documents">All studio documents</Link></div>}{!result?<p className="notice">Records are unavailable. Check your Firebase configuration.</p>:<AdminTools section={section} rows={docs.map(d=>row(d,section))} canWrite={actor.role==="admin"}/>}
  <div className="actions">{after&&<Link href={"/admin/"+section}>First page</Link>}{result&&result.length>start+25&&<Link href={"/admin/"+section+"?after="+docs.at(-1)?.id}>Next page <ArrowUpRight className="link-icon" aria-hidden="true" size={16}/></Link>}</div></AdminChrome>;
 }

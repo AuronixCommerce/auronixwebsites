@@ -1,5 +1,5 @@
 import {createCipheriv,createDecipheriv,randomBytes} from "node:crypto";
-export const groups=["leads","customers","projects","invoices","quotations","auditLogs","settings","industries","services","portfolio","faqs","emailEvents","rateLimits","tracking","previewKeys","counters"] as const;
+export const groups=["aw_documents","aw_document_settings","aw_document_versions","leads","customers","projects","invoices","quotations","auditLogs","settings","industries","services","portfolio","faqs","emailEvents","rateLimits","tracking","previewKeys","counters"] as const;
 export type Group=typeof groups[number];
 export function recordPath(group:string,id?:string,stage=process.env.VERCEL_ENV){
  if(!groups.some(g=>g===group)|| (id!==undefined&&!/^[a-zA-Z0-9_-]{1,128}$/.test(id)))throw new Error("Invalid Websites record path");

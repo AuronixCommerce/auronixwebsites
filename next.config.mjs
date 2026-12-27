@@ -1,5 +1,6 @@
 export default {
   poweredByHeader: false,
+  outputFileTracingIncludes: {"/api/admin/documents": ["./public/branding/*.svg","./node_modules/@expo-google-fonts/*/{400Regular,700Bold}/*.ttf"],"/api/admin/document/*/*":["./public/branding/*.svg","./node_modules/@expo-google-fonts/*/{400Regular,700Bold}/*.ttf"]},
   experimental: {cpus: 2},
   async headers() {
     return [{ source: "/:path*", headers: [
