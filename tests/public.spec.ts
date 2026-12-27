@@ -1,10 +1,10 @@
 import {test,expect} from "@playwright/test";
 import {industries,services,projects} from "../src/lib/content";
-const pages=["/","/brand","/services","/work","/industries","/demos","/free-demo","/planner","/brief","/pricing","/about","/contact","/aio","/search","/track","/privacy","/terms",...services.map(x=>"/services/"+x.slug),...projects.map(x=>"/work/"+x.slug),...industries.flatMap(x=>["/industries/"+x.slug,"/demos/"+x.slug])];
+const pages=["/","/brand","/our-family","/services","/work","/industries","/demos","/free-demo","/planner","/brief","/pricing","/about","/contact","/aio","/search","/track","/privacy","/terms",...services.map(x=>"/services/"+x.slug),...projects.map(x=>"/work/"+x.slug),...industries.flatMap(x=>["/industries/"+x.slug,"/demos/"+x.slug])];
 test("all public routes render",async({request})=>{const results=await Promise.all(pages.map(async path=>[path,(await request.get(path)).status()]));expect(results.filter(([,status])=>status!==200)).toEqual([]);});
 test("homepage fits all requested widths",async({page})=>{for(const width of [320,375,390,430,768,1024,1440,1920]){await page.setViewportSize({width,height:880});await page.goto("/");await expect(page.getByRole("heading",{name:/Your business deserves/})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),String(width)).toBeLessThanOrEqual(1);if(width===390||width===1440)await page.screenshot({path:"test-results/home-"+width+".png",animations:"disabled"});}});
 test("mobile navigation, theme, and demo cart",async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto("/");await page.getByRole("button",{name:"Open navigation"}).click();await expect(page.getByRole("navigation",{name:"Mobile navigation"})).toBeVisible();const theme=page.getByRole("button",{name:/Switch to .* mode/});const before=await theme.getAttribute("aria-label");await theme.click();expect(await theme.getAttribute("aria-label")).not.toEqual(before);await page.goto("/demos/retail");await page.getByRole("button",{name:"Mobile",exact:true}).click();await page.getByRole("button",{name:"Add Stoneware vessel"}).click();await expect(page.getByRole("heading",{name:"Demo shopping bag (1)"})).toBeVisible();});
-test("planner generates a real attachment",async({page})=>{await page.goto("/planner");await page.getByLabel("Business name").fill("Example Workshop");await page.getByLabel("Industry").selectOption("Retail shops");await page.getByRole("button",{name:"Continue"}).click();await page.getByLabel("Website objectives").fill("Grow local enquiries");for(let i=0;i<7;i++)await page.getByRole("button",{name:"Continue"}).click();const file=page.waitForEvent("download");await page.getByRole("button",{name:"Download brief"}).click();expect((await file).suggestedFilename()).toBe("Auronix-Website-Brief.txt");});
+test("planner generates a real attachment",async({page})=>{await page.goto("/planner");await page.getByLabel("Business name").fill("Example Workshop");await page.locator(".aw-choice").click();await page.getByRole("button",{name:"Retail shops",exact:true}).click();await page.getByRole("button",{name:"Continue"}).click();await page.getByLabel("Website objectives").fill("Grow local enquiries");for(let i=0;i<7;i++)await page.getByRole("button",{name:"Continue"}).click();const file=page.waitForEvent("download");await page.getByRole("button",{name:"Download brief"}).click();expect((await file).suggestedFilename()).toBe("Auronix-Website-Brief.txt");});
 test("admin and preview reject unauthenticated access",async({page,request})=>{await page.goto("/admin/leads");await expect(page).toHaveURL(/\/admin\/login$/);expect((await request.get("/api/admin/export")).status()).toBe(403);expect((await request.get("/preview/invalid-token")).status()).toBe(404);});
 test("AIO lets the visitor stop, retry and continue in full chat",async({page,browser})=>{
  let attempts=0;
@@ -96,7 +96,7 @@ test("email-only intake has explicit review and download",async({page})=>{
  await page.goto("/free-demo");
  await expect(page.getByRole("link",{name:"business@auronixcommerce.com"}).first()).toHaveAttribute("href",/^mailto:/);
  await page.getByLabel("Business name").fill("Example Workshop");
- await page.getByLabel("Industry").selectOption("Retail shops");
+ await page.locator(".aw-choice").click();await page.getByRole("button",{name:"Retail shops",exact:true}).click();
  await page.getByLabel("Contact name").fill("Example Owner");
  await page.getByLabel("Email *").fill("owner@example.com");
  await page.getByRole("button",{name:"Continue"}).click();
@@ -137,7 +137,7 @@ test("a personal concept carries into the editable request",async({page})=>{
  await expect(page.locator(".sample-frame .demo-bar b")).toHaveText("Acorn Studio");
  await page.getByRole("link",{name:"Use this direction"}).click();
  await expect(page.getByLabel("Business name")).toHaveValue("Acorn Studio");
- await expect(page.getByLabel("Industry")).toHaveValue("Salons");
+ await expect(page.locator(".aw-choice")).toHaveText("Salons");
  await page.getByLabel("Contact name").fill("Test Owner");
  await page.getByLabel("Email *").fill("test@example.com");
  await page.getByRole("button",{name:"Continue"}).click();
@@ -234,5 +234,38 @@ test("animated AIO artwork remains above the title",async({page})=>{
   });
   expect(fits).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+ }
+});
+
+test("family results settle on both routes and respect reduced motion",async({page})=>{
+ for(const route of ["/our-family","/"]){
+  await page.emulateMedia({reducedMotion:route==="/"?"reduce":"no-preference"});
+  await page.goto(route);
+  const numbers=page.locator("[data-digits]");
+  await page.locator(".family-results").scrollIntoViewIfNeeded();
+  await expect(numbers).toHaveText(["5,000+","96%","4.9/5","99%"]);
+ }
+});
+test("industry picker supports keyboard selection and Escape",async({page})=>{
+ await page.goto("/planner");
+ const trigger=page.locator(".aw-choice");
+ await trigger.click();
+ await page.keyboard.press("End");
+ await page.keyboard.press("Enter");
+ await expect(trigger).toHaveText("Other");
+ await trigger.click();
+ await page.keyboard.press("Escape");
+ await expect(trigger).toBeFocused();
+});
+
+test("Auronix directory switches lists and links to public developer tools",async({page})=>{
+ for (const route of ["/demos","/our-family"]){
+  await page.goto(route);
+  const directory=page.getByRole("region",{name:"Auronix directory"});
+  await expect(directory.getByRole("link",{name:/AIO for Developers/})).toHaveAttribute("href","https://www.auronixcommerce.com/aio/developers");
+  await directory.getByRole("button",{name:"All",exact:true}).click();
+  await expect(directory.locator(".ax-item")).toHaveCount(40);
+  await directory.getByRole("button",{name:"Resources",exact:true}).click();
+  await expect(directory.locator(".ax-item")).toHaveCount(9);
  }
 });
