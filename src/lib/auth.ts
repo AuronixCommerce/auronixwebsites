@@ -1,15 +1,31 @@
 import {cookies} from "next/headers";
-import {auth} from "./store";
+import {activeSession,type Session} from "./user-database";
+import {auth,commerceAdmin,verifyIdentity} from "./store";
 import {HttpError} from "./security";
-export const sessionCookie="aw_admin";
-export async function currentAdmin(write=false) {
- const token=(await cookies()).get(sessionCookie)?.value;
- if(!token)return null;
+import {seal,unseal} from "./website-data";
+export {sessionCookie} from "./user-database";
+export const pendingCookie="aw_challenge";
+
+
+type Challenge={uid:string;idToken:string;expires:number};
+export const sessionValue=(session:Session)=>seal("aw/session",session);
+export const challengeValue=(challenge:Challenge)=>seal("aw/challenge",challenge);
+export async function challenge(){
+ const value=(await cookies()).get(pendingCookie)?.value;
+ if(value)try{
+  const data=unseal<Challenge>("aw/challenge",value);
+  if(data.expires>Date.now())return data;
+ }catch{}
+ throw new HttpError(401,"Verification expired. Please sign in again.");
+}
+export async function currentAdmin(_write=false) {
+ const current=await activeSession();
+ if(!current)return null;
  try{
-   const decoded=await auth().verifySessionCookie(token,true);
-   const role=decoded.awRole;
-   if(role!=="admin"&&(role!=="editor"||write))return null;
-   return {uid:decoded.uid,email:decoded.email||"",role:role as "admin"|"editor"};
+  const {uid,session,web}=current;
+  const decoded=web?await verifyIdentity(session):await auth().verifySessionCookie(session,true);
+  if(decoded.uid!==uid||!await commerceAdmin(uid,web?session:undefined))return null;
+  return {uid,email:decoded.email||"",role:"admin" as const};
  }catch{return null;}
 }
 export async function requireAdmin(write=false) {

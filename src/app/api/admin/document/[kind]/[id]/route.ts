@@ -1,13 +1,13 @@
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {requireAdmin} from "@/lib/auth";
 import {docSchema,idSchema,totals} from "@/lib/admin-model";
-import {db} from "@/lib/store";
+import {read} from "@/lib/store";
 import {errorResponse,HttpError,privateHeaders} from "@/lib/security";
 export async function GET(_:Request,{params}:{params:Promise<{kind:string;id:string}>}){
  try{
   await requireAdmin();const {kind,id}=await params;
   if(!["quotations","invoices"].includes(kind)||!idSchema.safeParse(id).success)throw new HttpError(404,"Document not found.");
-  const record=(await db().collection(kind).doc(id).get()).data();if(!record)throw new HttpError(404,"Document not found.");
+  const record=await read(kind==="invoices"?"invoices":"quotations",id);if(!record)throw new HttpError(404,"Document not found.");
   const data=docSchema.parse(record),sum=totals(data);const pdf=await PDFDocument.create();
   const regular=await pdf.embedFont(StandardFonts.Helvetica),strong=await pdf.embedFont(StandardFonts.HelveticaBold);
   const clean=(s:string)=>s.normalize("NFKD").replace(/[^\x20-\x7e\n]/g,"?");

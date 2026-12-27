@@ -11,9 +11,24 @@ export function AdminChrome({children,role}:{children:React.ReactNode;role:strin
  return <div className="admin-shell"><div className="admin-top row spread"><Link href="/admin" className="brand"><img src="/branding/logo.svg" width="298" height="48" alt="Auronix Websites admin"/></Link><button aria-label="Toggle admin navigation" onClick={()=>setOpen(!open)}><Menu size={22}/></button></div><aside className={"admin-nav "+(open?"open":"")}><Link href="/admin" onClick={()=>setOpen(false)}>Overview</Link>{Object.entries(sections).map(([key,s])=><Link className={path.startsWith("/admin/"+key)?"active":""} key={key} href={"/admin/"+key} onClick={()=>setOpen(false)}>{s.label}</Link>)}<button onClick={async()=>{await fetch("/api/admin/session",{method:"DELETE"});router.push("/admin/login");router.refresh();}}>Sign out · {role}</button></aside><section className="admin-main">{children}</section></div>;
 }
 export function AdminLogin(){
- const router=useRouter(),[status,setStatus]=useState(""),[busy,setBusy]=useState(false);
- return <form className="form-shell admin-login" onSubmit={async e=>{e.preventDefault();setStatus("");setBusy(true);try{const data=Object.fromEntries(new FormData(e.currentTarget));const res=await fetch("/api/admin/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});const result=await res.json();if(!res.ok)throw new Error(result.error);router.replace("/admin");router.refresh();}catch(e){setStatus(e instanceof Error?e.message:"Sign-in failed.");}finally{setBusy(false);}}}>
- <label>Email<input name="email" autoComplete="username" required type="email"/></label><label>Password<input name="password" autoComplete="current-password" required type="password"/></label><button className="button primary" disabled={busy}>{busy?"Signing in…":"Sign in"}</button>{status&&<p className="error" role="alert">{status}</p>}</form>;
+ const router=useRouter(),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[verify,setVerify]=useState(false);
+ return <form className="admin-login" onSubmit={async e=>{
+   e.preventDefault();if(busy)return;setStatus("");setBusy(true);
+   try{
+    const data=Object.fromEntries(new FormData(e.currentTarget));
+    const res=await fetch("/api/admin/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});
+    const result=await res.json();if(!res.ok)throw new Error(result.error);
+    if(result.verify){setVerify(true);return;}
+    router.replace("/admin");router.refresh();
+   }catch(e){setStatus(e instanceof Error?e.message:"Sign-in failed.");}
+   finally{setBusy(false);}
+ }}>
+ {verify?<label key="code">Security code from your email<input autoFocus name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} pattern="[0-9]{6}"/></label>:<>
+ <label>Email<input name="email" autoComplete="username" required type="email"/></label>
+ <label>Password<input name="password" autoComplete="current-password" required type="password"/></label></>}
+ <button className="button primary" disabled={busy}>{busy?"Checking…":verify?"Verify code":"Sign in"}</button>
+ {verify&&<button type="button" disabled={busy} onClick={()=>{setVerify(false);setStatus("");}}>Back to sign in</button>}
+ {status&&<p className="error" role="alert">{status}</p>}</form>;
 }
 function parseCSV(input:string){
  const out:string[][]=[];let cell="",line:string[]=[],quoted=false;

@@ -1,10 +1,11 @@
-import {db} from "./store";
+import {read} from "./store";
 import {digest,isToken} from "./security";
 export async function findPreview(token:string){
  if(!isToken(token))return null;
- const record=(await db().collection("previews").where("tokenHash","==",digest(token)).limit(1).get()).docs[0];
- if(!record)return null;
- const data=record.data();
- if(data.status!=="Active"||Number(data.expiresAt?.toMillis?.())<=Date.now()||!data.expiresAt?.toMillis)return null;
- return {id:record.id,data};
+ const hash=digest(token),index=await read("previewKeys",hash);
+ if(!index?.leadId||typeof index.previewId!=="string")return null;
+ const lead=await read("leads",index.leadId);
+ const data=lead?.previews?.[index.previewId];
+ if(data?.status!=="Active"||data.tokenHash!==hash||!data.expiresAt||data.expiresAt<=Date.now())return null;
+ return {id:index.previewId,data,leadId:index.leadId};
 }

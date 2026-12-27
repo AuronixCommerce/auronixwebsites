@@ -28,7 +28,7 @@ function Navigation(){
  const header=useRef<HTMLElement>(null);
  useEffect(()=>{
   const media=matchMedia("(prefers-color-scheme: dark)");
-  const sync=()=>{const pref=localStorage.getItem("aw-theme");const isDark=pref?pref==="dark":media.matches;setDark(isDark);document.documentElement.classList.toggle("dark",isDark);};
+  const sync=()=>{let pref=null;try{pref=localStorage.getItem("aw-theme");}catch{}const isDark=pref?pref==="dark":media.matches;setDark(isDark);document.documentElement.classList.toggle("dark",isDark);};
   sync();media.addEventListener("change",sync);return ()=>media.removeEventListener("change",sync);
  },[]);
  const [searching,setSearching]=useState(false);
@@ -82,7 +82,20 @@ function Navigation(){
   size.addEventListener("change",change);
   return ()=>size.removeEventListener("change",change);
  },[]);
- function toggle(){const next=!dark;setDark(next);localStorage.setItem("aw-theme",next?"dark":"light");document.documentElement.classList.toggle("dark",next);}
+ function toggle(event:React.MouseEvent<HTMLButtonElement>){
+   const next=!dark,box=event.currentTarget.getBoundingClientRect();
+   setDark(next);
+   try{localStorage.setItem("aw-theme",next?"dark":"light");}catch{}
+   const apply=()=>{document.documentElement.classList.toggle("dark",next);};
+   const doc=document as Document & {startViewTransition?:(fn:()=>void)=>{ready:Promise<void>}};
+   if(reduced||!doc.startViewTransition){apply();return;}
+   const x=box.left+box.width/2,y=box.top+box.height/2;
+   const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+   doc.startViewTransition(apply).ready.then(()=>{
+    document.documentElement.animate({clipPath:[0,radius].map(r=>"circle("+r+"px at "+x+"px "+y+"px)")},
+     {duration:560,easing:"cubic-bezier(.2,.72,.2,1)",pseudoElement:"::view-transition-new(root)"});
+   }).catch(()=>{});
+ }
  const motionProps={initial:reduced?false:{opacity:0,y:-9,scale:.975},animate:{opacity:1,y:0,scale:1},exit:{opacity:0,y:-7,scale:.985,transition:{duration:reduced?0:.14}},transition:{duration:reduced?0:.32,ease:[.2,.86,.25,1] as const}};
  return <>
  <header ref={header} className={"nav-wrap"+(path==="/"?" home-nav":"")+(path==="/"&&!pastTop?" on-sky":"")+(expanded?" expanded":"")+(searching?" finding":"")}>
@@ -94,7 +107,7 @@ function Navigation(){
    </div>:<Link aria-current={path===href?"page":undefined} href={href} key={href} className={path.startsWith(href)?"active":""} onClick={dismiss}>{title}</Link>)}</div>
    <div className="nav-actions">
     <button ref={searchButton} aria-label="Search" aria-keyshortcuts="Control+k Meta+k" title="Search (Ctrl or Cmd + K)" onClick={openSearch}><Search size={20}/></button>
-    <button onClick={toggle} aria-label={dark?"Switch to light mode":"Switch to dark mode"}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button>
+    <button className="theme-switch" onClick={toggle} aria-label={dark?"Switch to light mode":"Switch to dark mode"}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button>
     <Link className="nav-aio" href="/aio"><Sparkles size={17}/>Ask AIO</Link>
     <Link onPointerMove={moveLight} className="button primary nav-cta lens" href="/free-demo">Free demo <ArrowUpRight size={16}/></Link>
     <button ref={menuButton} className="menu-toggle" aria-expanded={menu} aria-label={menu?"Close navigation":"Open navigation"} onClick={()=>setMenu(!menu)}><span/><span/></button>

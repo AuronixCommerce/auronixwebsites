@@ -189,3 +189,50 @@ test("desktop menu provides industry pages and linked demo previews",async({page
  await menu.getByText("Salons").click();
  await expect(page).toHaveURL(/industries\/salons$/);
 });
+
+test("midnight theme and AIO revision, message search and export",async({page})=>{
+ await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/");
+ await page.getByRole("button",{name:"Switch to dark mode"}).click();
+ await expect(page.locator("html")).toHaveClass(/dark/);
+ await page.reload();await expect(page.locator("html")).toHaveClass(/dark/);
+ await page.route("**/api/aio",route=>route.fulfill({json:{content:"A bakery might include a seasonal menu."}}));
+ await page.getByRole("button",{name:"Open AIO assistant"}).click();
+ const input=page.getByLabel("Message AIO");
+ await input.fill("Plan my website");await page.getByRole("button",{name:"Send message"}).click();
+ await expect(page.getByText("A bakery might include a seasonal menu.")).toBeVisible();
+ await input.fill("draft");
+ await page.getByText("Edit question").click();
+ await expect(input).toHaveValue("Plan my website");
+ await input.fill("Choose three pages");await page.getByRole("button",{name:"Send message"}).click();
+ await expect(input).toHaveValue("draft");
+ await expect(page.locator(".message.user")).toHaveCount(1);
+ await expect(page.locator(".message.user")).toContainText("Choose three pages");
+ await page.getByRole("button",{name:"Conversation history"}).click();
+ await page.getByLabel("Search chats").fill("seasonal");
+ await expect(page.locator(".thread-list>div")).toHaveCount(1);
+ const download=page.waitForEvent("download");await page.getByText("Download chat").click();
+ expect((await download).suggestedFilename()).toBe("AIO-conversation.md");
+});
+
+test("animated AIO artwork remains above the title",async({page})=>{
+ await page.emulateMedia({colorScheme:"dark",reducedMotion:"no-preference"});
+ for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});
+  await page.goto(width===390?"/":"/aio");
+  if(width===390)await page.getByRole("button",{name:"Open AIO assistant"}).click();
+  const orb=page.locator(".chat-welcome .aio-orbit");
+  await expect(orb).toBeVisible();
+  await orb.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
+  const fits=await orb.evaluate(node=>{
+   const frame=node.getBoundingClientRect();
+   return Array.from(node.querySelectorAll("ellipse")).every(e=>{
+    const box=e.getBoundingClientRect();
+    return Math.abs(box.x+box.width/2-frame.x-frame.width/2)<1&&Math.abs(box.y+box.height/2-frame.y-frame.height/2)<1;
+   });
+  });
+  expect(fits).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+ }
+});

@@ -1,6 +1,6 @@
 "use client";
 import {moveLight} from "./lens";
-import {ArrowUp,ArrowUpRight,ArrowRight,ArrowDown,Check,Copy,History,Maximize2,PanelLeft,PenLine,Plus,RotateCcw,Square,Trash2,X,Mail,FileText,PanelsTopLeft,Layers3,ReceiptText,SquarePen,MessageCircle,Search} from "lucide-react";
+import {ArrowUp,ArrowUpRight,ArrowRight,ArrowDown,Check,Copy,History,Maximize2,PanelLeft,PenLine,Plus,RotateCcw,Square,Trash2,X,Mail,FileText,PanelsTopLeft,Layers3,ReceiptText,SquarePen,MessageCircle,Search,Download,Pencil,CornerDownLeft} from "lucide-react";
 import {AnimatePresence,motion,useReducedMotion} from "framer-motion";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
@@ -20,10 +20,14 @@ function useChatState(){
  const [failedId,setFailedId]=useState("");
  const request=useRef<AbortController|null>(null);
  useEffect(()=>{
-  try{const stored=JSON.parse(localStorage.getItem("aw-conversations")||"[]") as Thread[];if(Array.isArray(stored)&&stored.length){setThreads(stored);setId(stored[0].id);}else{const t=fresh();setThreads([t]);setId(t.id);}}catch{const t=fresh();setThreads([t]);setId(t.id);}
+  try{const stored=JSON.parse(localStorage.getItem("aw-conversations")||"[]") as Thread[];if(Array.isArray(stored)&&stored.length){
+    const active=localStorage.getItem("aw-conversation-id");
+    setThreads(stored);setId(stored.find(t=>t.id===active)?.id||stored[0].id);
+  }else{const t=fresh();setThreads([t]);setId(t.id);}}catch{const t=fresh();setThreads([t]);setId(t.id);}
   setReady(true);
  },[]);
  useEffect(()=>{if(ready&&!working)try{localStorage.setItem("aw-conversations",JSON.stringify(threads.slice(0,40)));}catch{}},[threads,ready,working]);
+ useEffect(()=>{if(ready&&id)try{localStorage.setItem("aw-conversation-id",id);}catch{}},[id,ready]);
  function select(next:string){setError("");setId(next);}
  function newChat(){const t=fresh();setThreads(previous=>[t,...previous].slice(0,40));select(t.id);}
  function remove(key:string){
@@ -33,10 +37,11 @@ function useChatState(){
    else{setThreads(remaining);if(id===key)select(remaining[0].id);}
  }
  function rename(key:string,title:string){setThreads(v=>v.map(t=>t.id===key?{...t,title:title.trim().slice(0,80)||"New conversation"}:t));}
- async function ask(input:string,proof:string,retry=false){
+ async function ask(input:string,proof:string,retry=false,revise=false){
    const thread=threads.find(t=>t.id===id);
    if(!thread||request.current||!input.trim())return;
-   const base=retry?thread.messages.slice(0,thread.messages.map(t=>t.role).lastIndexOf("user")+1):[...thread.messages,{role:"user" as const,content:input.trim().slice(0,3800)}];
+   const prior=thread.messages.map(t=>t.role).lastIndexOf("user");
+   const base=retry?thread.messages.slice(0,prior+1):[...(revise&&prior>=0?thread.messages.slice(0,prior):thread.messages),{role:"user" as const,content:input.trim().slice(0,3800)}];
    const ctrl=new AbortController();request.current=ctrl;setWorking(id);setError("");
    const replace=(turns:Turn[])=>setThreads(v=>v.map(t=>t.id===id?{...t,title:t.title==="New conversation"?input.trim().slice(0,56):t.title,messages:turns.slice(-40)}:t));
    replace(base);
@@ -109,7 +114,7 @@ function VoiceMark(){
    <stop stopColor="#95deff"/><stop offset=".38" stopColor="#477eff"/><stop offset=".73" stopColor="#163cce"/><stop offset="1" stopColor="#78caff"/>
   </linearGradient></defs>
   <g fill="none" stroke={"url(#"+gradient+")"} strokeWidth="1.45">
-   {Array.from({length:36},(_,i)=><ellipse key={i} cx="60" cy="60" rx={47+6*Math.sin(i*Math.PI/6)} ry={20+9*Math.cos(i*Math.PI/9)} transform={"rotate("+i*5+" 60 60)"}/>)}
+   {Array.from({length:36},(_,i)=><g key={i} transform={"rotate("+i*5+" 60 60)"}><ellipse cx="60" cy="60" rx={47+6*Math.sin(i*Math.PI/6)} ry={20+9*Math.cos(i*Math.PI/9)}/></g>)}
   </g>
  </svg>;
 }
@@ -119,11 +124,22 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
  const router=useRouter();
  const {draft,setDraft}=chat;
  const [atEnd,setAtEnd]=useState(true);
+ const [revision,setRevision]=useState<{id:string;draft:string}|null>(null);
+ const revising=revision?.id===chat.id;
  const [editing,setEditing]=useState(""),[newTitle,setNewTitle]=useState(""),[deleting,setDeleting]=useState("");
  const [search,setSearch]=useState(""),[history,setHistory]=useState(false),[proof,setProof]=useState(""),[attempt,setAttempt]=useState(0),[copy,setCopy]=useState<number|null>(null);
  const composer=useRef<HTMLTextAreaElement>(null),scroll=useRef<HTMLDivElement>(null),follow=useRef(true);
  const thread=chat.threads.find(t=>t.id===chat.id);
- const lastUser=thread?.messages.filter(m=>m.role==="user").at(-1)?.content;
+ const lastIndex=thread?.messages.map(m=>m.role).lastIndexOf("user")??-1;
+ const lastUser=thread?.messages[lastIndex]?.content;
+ const matches=chat.threads.filter(t=>[t.title,...t.messages.map(m=>m.content)].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())));
+ function download(){
+   if(!thread)return;
+   const content=["# "+thread.title,...thread.messages.map(m=>"## "+(m.role==="user"?"You":"AIO")+"\n\n"+m.content+(m.sources?.length?"\n\n"+m.sources.map(source=>"- "+source.url).join("\n"):""))].join("\n\n");
+   const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([content],{type:"text/markdown;charset=utf-8"}));link.download="AIO-conversation.md";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ }
+ function cancelRevision(){if(revision&&revising)setDraft(revision.draft);setRevision(null);}
+ function revise(){if(!lastUser||revising)return;setRevision({id:chat.id,draft});setDraft(lastUser);composer.current?.focus();}
  const inProgress=!!chat.working&&chat.working===chat.id;
  const hasMessages=!!thread?.messages.length;
  const streaming=inProgress&&thread?.messages.at(-1)?.role==="assistant";
@@ -163,7 +179,7 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
  },[draft]);
  useEffect(()=>{if(scroll.current&&follow.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[thread?.messages,inProgress]);
  useEffect(()=>{follow.current=true;if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[chat.id]);
- async function send(value:string,retry=false){if(!ready||!value.trim())return;if(!retry)setDraft("");setCopy(null);follow.current=true;setAtEnd(true);await chat.ask(value,proof,retry);setAttempt(v=>v+1);}
+ async function send(value:string,retry=false){if(!ready||!value.trim())return;if(!retry)setDraft("");setCopy(null);follow.current=true;setAtEnd(true);if(revising){setDraft(revision.draft);setRevision(null);}await chat.ask(value,proof,retry,revising);setAttempt(v=>v+1);}
  function saveBrief(text:string){
    const fenced=text.match(/```(?:json)?\s*({[\s\S]*?})\s*```/i)?.[1];
    try{
@@ -176,9 +192,9 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
  }
  function backToChat(){setHistory(false);setEditing("");setDeleting("");composer.current?.focus();}
  useEffect(()=>{if(history)root.current?.querySelector<HTMLInputElement>(".find-chat input")?.focus();},[history]);
- function newThread(){chat.newChat();backToChat();}
+ function newThread(){cancelRevision();chat.newChat();backToChat();}
  function keyDown(e:React.KeyboardEvent<HTMLDivElement>){
-  if(e.key==="Escape"){if(history)backToChat();else if(compact)close?.();}
+  if(e.key==="Escape"){if(history)backToChat();else if(revising)cancelRevision();else if(compact)close?.();}
   if((e.ctrlKey||e.metaKey)&&e.key==="/"){e.preventDefault();composer.current?.focus();}
   if(e.key==="Tab"&&compact&&root.current){
    const targets=Array.from((history?root.current.querySelector(".chat-sidebar")||root.current:root.current).querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input,textarea")).filter(el=>el.getClientRects().length);
@@ -192,14 +208,14 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
    <div className="row spread"><strong>Conversations</strong><button className="history-close" onClick={backToChat} aria-label="Close history"><X size={19}/></button></div>
    <button className="button primary" disabled={!chat.ready} onClick={newThread}><Plus size={17}/> New chat</button>
    <label className="find-chat"><Search size={16}/><input aria-label="Search chats" type="search" placeholder="Search chats" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-   <div className="thread-list">{chat.threads.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())).map(t=>
+   <div className="thread-list">{matches.map(t=>
     <div key={t.id} className={t.id===chat.id?"selected":""}>
      {editing===t.id?<form onSubmit={e=>{e.preventDefault();chat.rename(t.id,newTitle);setEditing("");}}><input autoFocus aria-label="Conversation name" value={newTitle} maxLength={80} onChange={e=>setNewTitle(e.target.value)}/><button aria-label="Save name"><Check size={16}/></button><button type="button" aria-label="Cancel rename" onClick={()=>setEditing("")}><X size={15}/></button></form>:
       deleting===t.id?<><span>Delete chat?</span><button onClick={()=>{chat.remove(t.id);setDeleting("");}}>Delete</button><button onClick={()=>setDeleting("")}>Cancel</button></>:
-      <><button onClick={()=>{chat.select(t.id);backToChat();}}>{t.title}</button><button aria-label={"Rename "+t.title} onClick={()=>{setNewTitle(t.title);setEditing(t.id);}}><PenLine size={14}/></button><button aria-label={"Delete "+t.title} onClick={()=>setDeleting(t.id)}><Trash2 size={14}/></button></>}
+      <><button onClick={()=>{cancelRevision();chat.select(t.id);backToChat();}}>{t.title}</button><button aria-label={"Rename "+t.title} onClick={()=>{setNewTitle(t.title);setEditing(t.id);}}><PenLine size={14}/></button><button aria-label={"Delete "+t.title} onClick={()=>setDeleting(t.id)}><Trash2 size={14}/></button></>}
     </div>)}</div>
-   {!chat.threads.some(t=>t.title.toLowerCase().includes(search.toLowerCase()))&&<p>No chats found.</p>}
-   <small>Saved on this device</small>
+   {!matches.length&&<p>No chats found.</p>}
+   {hasMessages&&<button className="export-chat" onClick={download} disabled={inProgress}><Download size={16}/> Download chat</button>}<small>Saved on this device</small>
   </aside>
   <div className="chat-main">
    <header className="chat-head">
@@ -212,7 +228,7 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
    </header>
    <div ref={scroll} className="chat-scroll" onScroll={e=>{const n=e.currentTarget;follow.current=n.scrollHeight-n.scrollTop-n.clientHeight<90;setAtEnd(follow.current);}}>
     {!hasMessages&&<section className="chat-welcome">
-     <div className="chat-greeting">{compact?<><VoiceMark/><h2>How can I help?</h2><p>Ask me about your website.</p></>:<><Iris/><h2>What can we <em>build together?</em></h2></>}</div>
+     <div className="chat-greeting">{compact?<><VoiceMark/><h2>How can I help?</h2><p>Ask me about your website.</p></>:<><VoiceMark/><h2>What can we <em>build together?</em></h2></>}</div>
      <div className="chat-suggestions">
       {!compact&&<span>Start a conversation</span>}
       {choices.map(([title,q],i)=>{const Icon=[PanelsTopLeft,Layers3,ReceiptText][i];return <button key={title} disabled={!ready} onClick={()=>void send(q)}><Icon size={18}/>{title}{compact?<ArrowUpRight size={16}/>:<ArrowRight size={17}/>}</button>;})}
@@ -222,13 +238,13 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
     {thread?.messages.map((m,i)=>{
      const last=i===thread.messages.length-1;
      return <article key={i} className={"message "+m.role+(last&&streaming?" writing":"")}>
-      {m.role==="user"?<p>{m.content}</p>:<>
+      {m.role==="user"?<><p>{m.content}</p>{i===lastIndex&&ready&&!revising&&<button type="button" className="revise-question" onClick={revise}><Pencil size={13}/> Edit question</button>}</>:<>
        <span className="answer-author"><Iris/> AIO</span>
        <div className="markdown"><Markdown remarkPlugins={[gfm]} skipHtml components={{img:()=>null,a:({href,children})=><a href={href} rel="noopener noreferrer" target="_blank">{children}</a>}}>{m.content}</Markdown></div>
        {!!m.sources?.length&&<ul className="sources">{m.sources.map(s=><li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title} <ArrowUpRight size={13}/></a></li>)}</ul>}
        {!(last&&inProgress)&&<div className="row message-actions">
         <button onClick={async()=>{try{await navigator.clipboard.writeText(m.content);setCopy(i);setTimeout(()=>setCopy(null),2000);}catch{setCopy(null);}}}>{copy===i?<Check size={15}/>:<Copy size={15}/>} {copy===i?"Copied":"Copy"}</button>
-        {last&&lastUser&&!chat.error&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}><RotateCcw size={15}/> Regenerate</button>}
+        {last&&lastUser&&!chat.error&&!revising&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}><RotateCcw size={15}/> Regenerate</button>}
         <button onClick={()=>saveBrief(m.content)}><FileText size={15}/>Use in brief</button>
        </div>}
       </>}
@@ -236,9 +252,10 @@ export function Chat({compact=false,close}:{compact?:boolean;close?:()=>void}){
     })}
     </div>
     {inProgress&&!streaming&&<div className="thinking" role="status"><Iris/><span>Thinking</span><i/><i/><i/></div>}
-    {chat.error&&<div className="aio-error" role="alert">{chat.error}<div>{lastUser&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}><RotateCcw size={14}/>Retry</button>}<Link href="/contact" onClick={close}><Mail size={14}/>Contact our team</Link></div></div>}
+    {chat.error&&<div className="aio-error" role="alert">{chat.error}<div>{lastUser&&!revising&&<button disabled={!ready} onClick={()=>void send(lastUser,true)}><RotateCcw size={14}/>Retry</button>}<Link href="/contact" onClick={close}><Mail size={14}/>Contact our team</Link></div></div>}
    </div>
    <div className="chat-composer">
+    {revising&&<div className="edit-notice"><CornerDownLeft size={15}/> Replace last question and answer<button aria-label="Cancel edit" onClick={cancelRevision}><X size={16}/></button></div>}
     {!atEnd&&hasMessages&&<button className="to-live" aria-label="Jump to latest message" onClick={()=>{follow.current=true;if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;}}><ArrowDown size={16}/></button>}
     <Proof onToken={setProof} attempt={attempt}/>
     <form onSubmit={e=>{e.preventDefault();void send(draft);}}>
@@ -260,7 +277,7 @@ export function AioLauncher(){
   <AnimatePresence>
    {open&&<motion.div key="popup" className="aio-layer" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.19}}>
     <button className="aio-shade" tabIndex={-1} aria-label="Dismiss AIO" onClick={()=>setOpen(false)}/>
-    <motion.div className="aio-float" initial={reduced?false:{scale:.62,y:56,opacity:.2}} animate={{scale:1,y:0,opacity:1}} exit={reduced?{}:{scale:.77,y:42,opacity:0,transition:{duration:.18}}} transition={spring}>
+    <motion.div className="aio-float" initial={reduced?false:{scale:.84,y:38,opacity:0,rotate:1.5}} animate={{scale:1,y:0,opacity:1,rotate:0}} exit={reduced?{}:{scale:.77,y:42,opacity:0,transition:{duration:.18}}} transition={spring}>
      <Chat compact close={()=>setOpen(false)}/>
     </motion.div>
    </motion.div>}

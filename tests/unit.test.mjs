@@ -29,3 +29,33 @@ test("AIO limits separate visitors independently",()=>{
  assert.equal(takeSlot("b",1),true);
  assert.equal(takeSlot("a",900001),true);
 });
+import {recordPath,profilePath,adminAllowed,seal,unseal} from "../src/lib/website-data.ts";
+test("all business writes are constrained to the Websites branch",()=>{
+ assert.equal(recordPath("leads","item-1","production"),"auronixWebsites/production/leads/item-1");
+ assert.equal(recordPath("leads","test","preview"),"auronixWebsites/preview/leads/test");
+ assert.equal(recordPath("settings",undefined,"local"),"auronixWebsites/development/settings");
+ for(const name of ["users","../orders","leads/other","adminSessions"])assert.throws(()=>recordPath(name));
+ for(const id of ["","../users","a/b","a.b","#","$id"])assert.throws(()=>recordPath("leads",id));
+ assert.equal(profilePath("abc_34","role"),"users/abc_34/role");
+ assert.throws(()=>profilePath("owner/role","role"));
+ assert.throws(()=>profilePath("owner","email"));
+});
+test("only current Commerce administrators are admitted",()=>{
+ assert.equal(adminAllowed("admin",null),true);
+ assert.equal(adminAllowed("admin","active",true,null),false);
+ assert.equal(adminAllowed("admin","active",true,Date.now()+50000),false);
+ assert.equal(adminAllowed("admin","active",false,null,Date.now()),false);
+ assert.equal(adminAllowed("admin","active"),true);
+ for(const role of [null,"editor","seller","customer","Admin",false])assert.equal(adminAllowed(role,"active"),false);
+ for(const status of ["disabled","blocked","suspended"])assert.equal(adminAllowed("admin",status),false);
+});
+test("records and challenges are encrypted, scoped and tamper-evident",()=>{
+ const key="a".repeat(64),path=recordPath("projects","first","preview");
+ const body={email:"test@example.com",title:"New project"};
+ const data=seal(path,body,key);
+ assert.ok(!data.includes(body.email));
+ assert.notEqual(data,seal(path,body,key));
+ assert.deepEqual(unseal(path,data,key),body);
+ assert.throws(()=>unseal("aw/session",data,key));
+ assert.throws(()=>unseal(path,data+"AAAA",key));
+});
