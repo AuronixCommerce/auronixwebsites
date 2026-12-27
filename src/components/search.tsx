@@ -6,6 +6,7 @@ import {ArrowRight,ArrowUpRight,BookOpen,BriefcaseBusiness,ClipboardList,PanelsT
 import {faqs,industries,nav,projects,services} from "@/lib/content";
 
 const pages=[
+ ["Our family","/our-family","Auronix companies, products and studios"],
  ["Request free demo","/free-demo","Personalised homepage concept"],
  ["Website planner","/planner","Plan a new site"],
  ["Pricing & scope","/pricing","Cost, hosting and quotes"],

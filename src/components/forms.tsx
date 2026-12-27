@@ -1,4 +1,5 @@
 "use client";
+import {IndustryPicker} from "./industry-picker";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useState} from "react";
@@ -27,7 +28,8 @@ function cleanValues(v:unknown):Values{
 function fieldInput(key:Field,values:Values,update:(key:Field,value:string)=>void,required:Set<Field>){
  const value=values[key]||"";
  const req=required.has(key);
- return <label key={key}>{fields[key]}{req?" *":""}{key==="industry"?<select required={req} value={value} onChange={e=>update(key,e.target.value)}><option value="">Select an industry</option>{[...industries.map(i=>i.title),"Other"].map(i=><option key={i}>{i}</option>)}</select>:["description","audience","objectives","requirements","branding","content","features","pages","design"].includes(key)?<textarea required={req} minLength={key==="description"&&req?15:undefined} maxLength={key==="description"?2400:key==="requirements"?1200:800} value={value} onChange={e=>update(key,e.target.value)}/>:<input required={req} type={key==="email"?"email":key==="website"?"url":key==="phone"?"tel":"text"} autoComplete={key==="email"?"email":key==="name"?"name":key==="phone"?"tel":undefined} maxLength={key==="website"?300:key==="email"?254:120} value={value} onChange={e=>update(key,e.target.value)} placeholder={key==="website"?"https://example.com":undefined}/>}</label>;
+ if(key==="industry")return <IndustryPicker key={key} required={req} value={value} onChange={v=>update(key,v)}/>;
+ return <label key={key}>{fields[key]}{req?" *":""}{["description","audience","objectives","requirements","branding","content","features","pages","design"].includes(key)?<textarea required={req} minLength={key==="description"&&req?15:undefined} maxLength={key==="description"?2400:key==="requirements"?1200:800} value={value} onChange={e=>update(key,e.target.value)}/>:<input required={req} type={key==="email"?"email":key==="website"?"url":key==="phone"?"tel":"text"} autoComplete={key==="email"?"email":key==="name"?"name":key==="phone"?"tel":undefined} maxLength={key==="website"?300:key==="email"?254:120} value={value} onChange={e=>update(key,e.target.value)} placeholder={key==="website"?"https://example.com":undefined}/>}</label>;
 }
 function summary(values:Values){
  return "AURONIX WEBSITES\nWebsite project brief\n\n"+Object.entries(fields).map(([k,title])=>title+"\n"+(values[k as Field]||"To be confirmed")).join("\n\n");
@@ -62,7 +64,7 @@ export function ProjectForm({mode,emailOnly=false}:{emailOnly?:boolean;mode:"int
  function go(next:number){setStep(next);setNotice("");document.getElementById("form-heading")?.scrollIntoView({block:"nearest"});}
  async function submit(e:React.FormEvent){
   e.preventDefault();setNotice("");
-  if(!final){go(step+1);return;}
+  if(!final){if(!single&&groups[step].includes("industry")&&!values.industry){setNotice("Select an industry to continue.");document.querySelector<HTMLButtonElement>(".aw-choice")?.focus();return;}go(step+1);return;}
   if(!isIntake){download(values);return;}
   if(!consent||busy||!requestId)return;
   const missing=intake.findIndex(group=>group.some(f=>requiredIntake.has(f)&&!values[f]?.trim()));
