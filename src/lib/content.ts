@@ -19,7 +19,7 @@ export const industries = [
 export type Industry = typeof industries[number];
 export const projects = [
   {slug:"auronix-commerce",title:"Auronix Commerce",category:"Commerce operations",url:"https://auronixcommerce.com",description:"Our parent company’s public commerce, supplier partnership and marketplace operations website."},
-  {slug:"snuzeiiii",title:"Snuzeiiii",category:"Search",url:"https://snuzeiiii.auronixcommerce.com",description:"An internal search project built around AI-assisted discovery."},
+  {slug:"snuzeiiii",title:"Scout",category:"Search",url:"https://snuzeiiii.auronixcommerce.com",description:"Scout by Auronix brings web, image, news and video search together with AIO summaries, source comparisons and a personal research library."},
   {slug:"clipmoss-studio",title:"Clipmoss Studio",category:"Creative studio",url:"https://clipmoss.auronixcommerce.com",description:"An internal brand and web experience for a short-form product video service."},
   {slug:"kesar-lane",title:"Kesar Lane",category:"Shopify storefront",url:"https://kesarlane.shop",description:"An internally developed retail brand and storefront project."},
 ];
