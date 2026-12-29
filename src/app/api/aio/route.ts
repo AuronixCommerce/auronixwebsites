@@ -2,6 +2,7 @@ import {chatSchema} from "@/lib/schema";
 import {faqs,services,site} from "@/lib/content";
 import {errorResponse,HttpError,originCheck,privateHeaders,readJson} from "@/lib/security";
 import {answerStream,takeSlot} from "@/lib/aio-stream";
+import {planningQuestion} from "@/lib/aio-question";
 import {digest} from "@/lib/security";
 import {configured,sourceIp,rate,spamCheck} from "@/lib/store";
 export const runtime="nodejs";
@@ -35,7 +36,7 @@ export async function POST(req:Request){
   const body=sse?{pathname:"/aio",conversationId,messages:bounded,preferences:{model,tone:"friendly",replyLength:"brief",webSearch:false,saveHistory:false,shareDiagnostics:false,generateTitle:false},context:{pageTitle:site.name,selectedText:knowledge,relevantSection:"Auronix Websites is the web design division of Auronix Commerce LLC. Help with website planning based on our services and FAQs."}}:{model,messages:[{role:"system",content:instruction.slice(0,3950)},...bounded],max_tokens:850,stream:false};
   if(sse){
     const last=bounded[bounded.length-1];
-    last.content="For Auronix Websites, the web design division of Auronix Commerce LLC. Use the supplied website facts and answer the question below. No emoji, invented prices, deadlines or promises. You cannot submit forms or take actions. The free offer is a personalised homepage concept. For human help use business@auronixcommerce.com.\n\n"+last.content;
+    last.content=planningQuestion(bounded);
   }
   const headers:Record<string,string>={"user-agent":"Auronix-Websites/1.0","content-type":"application/json",accept:sse?"text/event-stream":"application/json"};
   if(!sse)headers.authorization="Bearer "+key;

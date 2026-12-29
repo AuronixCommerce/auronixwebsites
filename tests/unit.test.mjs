@@ -40,6 +40,18 @@ test("API parsing enforces byte limits",async()=>{const req=new Request("https:/
 
 
 import {answerStream,takeSlot} from "../src/lib/aio-stream.ts";
+import {planningQuestion} from "../src/lib/aio-question.ts";
+test("AIO follow-ups keep visitor context separate from assistant copy and agency facts",()=>{
+ const previous={role:"user",content:"Plan my bakery site."};
+ const follow={role:"user",content:"Write a headline for that business."};
+ const prompt=planningQuestion([previous,{role:"assistant",content:"Earlier AI copy"},follow]);
+ assert.ok(prompt.includes(previous.content));
+ assert.ok(!prompt.includes("Earlier AI copy"));
+ assert.ok(prompt.endsWith(follow.content));
+ assert.ok(!planningQuestion([follow]).includes("bakery"));
+ const large={role:"user",content:'"'.repeat(3800)};
+ assert.ok(planningQuestion([large,large,large]).length<=6000);
+});
 test("AIO relays split UTF-8 and CRLF events and drops upstream metadata",async()=>{
  const raw=["status","token","message_complete"].map(type=>"data: "+JSON.stringify({type,token:"café",provider:"internal",requestId:"private"})+"\r\n\r\n").join("");
  const bytes=new TextEncoder().encode(raw);
