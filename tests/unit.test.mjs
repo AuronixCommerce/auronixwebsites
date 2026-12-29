@@ -12,6 +12,30 @@ test("tracking tokens use the expected format and scope",()=>{
 });
 test("CSV export escapes formulas and quotes",()=>{assert.equal(csvCell("=1+1"),'"\'=1+1"');assert.equal(csvCell('a"b'),'"a""b"');});
 test("origin check requires exact origin",()=>{assert.doesNotThrow(()=>originCheck(new Request("https://test.example/api",{headers:{origin:"https://test.example"}})));assert.throws(()=>originCheck(new Request("https://test.example/api",{headers:{origin:"https://other.example"}})));});
+test("AIO accepts both production names only on their own host",t=>{
+ const saved={APP_URL:process.env.APP_URL,VERCEL_ENV:process.env.VERCEL_ENV};
+ t.after(()=>{for(const [key,value] of Object.entries(saved)){
+   if(value===undefined) delete process.env[key]; else process.env[key]=value;
+ }});
+ const site="https://websites.auronixcommerce.com", alias="https://auronixwebsites.vercel.app";
+ const post=(url,origin=url,siteHeader="same-origin")=>originCheck(new Request(url+"/api/aio",{
+   method:"POST",headers:{origin,host:new URL(url).host,"sec-fetch-site":siteHeader}
+ }));
+ process.env.VERCEL_ENV="production";
+ for(const configured of [alias,site]){
+   process.env.APP_URL=configured;
+   assert.doesNotThrow(()=>post(site));
+   assert.doesNotThrow(()=>post(alias));
+   assert.throws(()=>post(site,alias),/origin/);
+   assert.throws(()=>post(alias,site),/origin/);
+   assert.throws(()=>post(site,site,"cross-site"),/origin/);
+   assert.throws(()=>post("https://auronixwebsites-other.vercel.app"),/origin/);
+   assert.throws(()=>post("https://websites.auronixcommerce.com.example.org"),/origin/);
+   assert.throws(()=>post(site,"http://websites.auronixcommerce.com"),/origin/);
+ }
+ process.env.VERCEL_ENV="preview";
+ assert.throws(()=>post(alias),/origin/);
+});
 test("API parsing enforces byte limits",async()=>{const req=new Request("https://test.example",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text:"abcdef"})});await assert.rejects(readJson(req,5),/too large/);});
 
 

@@ -14,13 +14,23 @@ export function safeEqual(a:string,b:string) {
   const left=Buffer.from(a),right=Buffer.from(b);
   return left.length===right.length && timingSafeEqual(left,right);
 }
+// Both public names serve this project. A visitor must still post to the
+// exact host that served the page, even when switching between these names.
+const websitesOrigins = new Set([
+  "https://websites.auronixcommerce.com",
+  "https://auronixwebsites.vercel.app",
+]);
 export function originCheck(req:Request) {
   const configured = process.env.APP_URL;
   const received = req.headers.get("origin");
   const fetchSite = req.headers.get("sec-fetch-site");
   if(!received || (fetchSite && fetchSite!=="same-origin" && fetchSite!=="none")) throw new HttpError(403,"Request origin is not allowed.");
   if(configured) {
-    if(received===new URL(configured).origin)return;
+    const canonical = new URL(configured).origin;
+    if(process.env.VERCEL_ENV==="production" && websitesOrigins.has(canonical)){
+      const host=req.headers.get("host") || new URL(req.url).host;
+      if(websitesOrigins.has(received) && received==="https://"+host)return;
+    } else if(received===canonical)return;
     throw new HttpError(403,"Request origin is not allowed.");
   }
   const url=new URL(req.url);
